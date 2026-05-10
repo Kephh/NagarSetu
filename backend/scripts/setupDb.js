@@ -33,41 +33,80 @@ async function setupDb() {
     await AccessRequest.createIndexes();
     console.log('Indexes synchronized.');
 
-    // 2. Seed Admin Account
-    const adminPhone = '+919999999999';
-    const adminPassword = 'adminPassword123';
-    
-    console.log(`Checking for admin account (${adminPhone})...`);
-    const adminExists = await User.findOne({ phone: adminPhone });
+    // 2. Seed Sample Accounts
+    const sampleUsers = [
+      {
+        phone: '+919999999999',
+        name: 'NagarSetu Admin',
+        role: 'admin',
+        password: 'adminPassword123',
+        karma: { points: 1000, tier: 'civic_guardian' }
+      },
+      {
+        phone: '+919876543210',
+        name: 'Ramesh Kumar',
+        role: 'citizen',
+        password: 'userPassword123',
+        karma: { points: 50, tier: 'new_user' }
+      },
+      {
+        phone: '+918888888888',
+        name: 'Green Earth NGO',
+        role: 'ngo',
+        password: 'ngoPassword123',
+        karma: { points: 500, tier: 'ward_champion' },
+        organization: {
+          name: 'Green Earth Foundation',
+          department: 'environment',
+          skillTags: ['environment', 'disaster']
+        }
+      },
+      {
+        phone: '+917777777777',
+        name: 'Inspector Sharma',
+        role: 'authority',
+        password: 'policePassword123',
+        karma: { points: 300, tier: 'trusted' },
+        organization: {
+          name: 'City Police',
+          department: 'police',
+          skillTags: ['crime_safety', 'women_safety']
+        }
+      }
+    ];
 
-    if (!adminExists || adminExists.role !== 'admin' || !adminExists.passwordHash) {
-      console.log('Seeding system admin...');
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(adminPassword, salt);
+    console.log('Seeding sample accounts...');
+    const salt = await bcrypt.genSalt(10);
+
+    for (const u of sampleUsers) {
+      console.log(`Checking for ${u.role}: ${u.phone}...`);
+      const existing = await User.findOne({ phone: u.phone });
       
-      await User.findOneAndUpdate(
-        { phone: adminPhone },
-        { 
-          phone: adminPhone,
-          name: 'NagarSetu Admin',
-          role: 'admin',
-          passwordHash,
-          isVerified: true,
-          karma: { points: 1000, tier: 'civic_guardian' },
-          location: {
-            coordinates: { type: 'Point', coordinates: [73.8567, 18.5204] }
-          }
-        },
-        { upsert: true, new: true }
-      );
-      console.log('Admin account created/updated.');
-    } else {
-      console.log('Admin account already exists.');
+      if (!existing || existing.role !== u.role || !existing.passwordHash) {
+        const passwordHash = await bcrypt.hash(u.password, salt);
+        await User.findOneAndUpdate(
+          { phone: u.phone },
+          { 
+            ...u,
+            passwordHash,
+            isVerified: true,
+            location: {
+              coordinates: { type: 'Point', coordinates: [73.8567, 18.5204] }
+            }
+          },
+          { upsert: true, new: true }
+        );
+        console.log(`- Created/Updated ${u.role} account.`);
+      } else {
+        console.log(`- ${u.role} account already exists.`);
+      }
     }
 
     console.log('\n--- Setup Complete ---');
-    console.log('Admin Phone: ' + adminPhone);
-    console.log('Admin Pass:  ' + adminPassword);
+    console.log('Sample Logins:');
+    sampleUsers.forEach(u => {
+      console.log(`${u.role.toUpperCase()}: ${u.phone} / ${u.password}`);
+    });
     console.log('-----------------------');
 
     process.exit(0);

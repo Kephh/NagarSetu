@@ -54,8 +54,8 @@ const userSchema = new mongoose.Schema({
     homePincode: { type: String, match: [/^\d{6}$/, 'Invalid pincode'] },
     homeArea: String,
     coordinates: {
-      type: { type: String, enum: ['Point'] },
-      coordinates: [Number], // [lng, lat]
+      type: { type: String, enum: ['Point'], default: 'Point' },
+      coordinates: { type: [Number], default: [73.8567, 18.5204] }, // Default to Pune
     },
   },
   urgency: {

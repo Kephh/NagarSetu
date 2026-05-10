@@ -288,7 +288,10 @@ async function startServer() {
         role: 'admin',
         passwordHash,
         isVerified: true,
-        karma: { points: 1000, tier: 'civic_guardian' }
+        karma: { points: 1000, tier: 'civic_guardian' },
+        location: {
+          coordinates: { type: 'Point', coordinates: [73.8567, 18.5204] }
+        }
       },
       { upsert: true, new: true }
     );

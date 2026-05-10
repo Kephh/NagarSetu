@@ -1,0 +1,40 @@
+.area-page { padding: 1.5rem 0 3rem; max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; min-height: 100vh; }
+.area-header h1 { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; display: flex; align-items: center; gap: 0.4rem; }
+.area-header p { color: var(--text-secondary); font-size: 0.88rem; margin-top: 0.2rem; }
+
+.area-stats { display: flex; gap: 0.65rem; margin: 1.25rem 0; flex-wrap: wrap; }
+.area-stat-card {
+  flex: 1; min-width: 130px; display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  padding: 1rem; background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius); color: var(--text-secondary);
+  transition: all var(--speed);
+}
+.area-stat-card:hover { border-color: var(--text-muted); transform: translateY(-1px); }
+.area-stat-card.warning { border-color: rgba(202,138,4,0.3); }
+.as-value { font-size: 1.35rem; font-weight: 800; color: var(--text); }
+.as-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+.area-breakdown {
+  background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: 1.25rem;
+}
+.area-breakdown h3 { font-family: var(--font-display); font-size: 0.92rem; font-weight: 600; margin-bottom: 0.7rem; }
+.breakdown-bars { display: flex; flex-direction: column; gap: 0.45rem; }
+.breakdown-row { display: flex; align-items: center; gap: 0.7rem; }
+.br-label { font-size: 0.78rem; min-width: 110px; color: var(--text-secondary); }
+.br-bar-wrapper { flex: 1; height: 7px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.br-bar { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.6s var(--ease); }
+.br-count { font-size: 0.76rem; font-weight: 700; color: var(--text); min-width: 22px; text-align: right; }
+
+.area-incidents { margin-top: 1.25rem; }
+.area-incidents h2, .area-resolved h2 { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; margin-bottom: 0.8rem; }
+
+.area-resolved { margin-top: 1.5rem; }
+.resolved-list { display: flex; flex-direction: column; gap: 0.35rem; }
+.resolved-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0.6rem 0.9rem; background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.ri-title { font-size: 0.84rem; }
+.ri-time { font-size: 0.72rem; color: var(--severity-low); }

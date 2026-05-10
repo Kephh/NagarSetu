@@ -1,0 +1,34 @@
+.map-page { position: relative; min-height: 100vh; display: flex; flex-direction: column; justify-content: flex-start; }
+.map-container { width: 100%; flex: 1 1 auto; min-height: 0; z-index: 1; }
+.map-page .app-footer {
+  margin-top: auto;
+}
+
+@media (max-width: 767px) {
+  .map-page {
+    min-height: calc(100vh - 60px);
+    margin-bottom: -70px;
+    padding-bottom: 70px;
+  }
+
+  .map-page .app-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 700;
+  }
+}
+.map-count {
+  position: absolute; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
+  background: var(--bg-card); border: 1.5px solid var(--border);
+  border-radius: var(--radius-full); padding: 0.3rem 0.9rem;
+  font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
+  z-index: 500; box-shadow: var(--shadow-md);
+}
+.map-popup { cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; min-width: 170px; }
+.mp-cat { font-size: 0.7rem; color: #777; }
+.mp-title { font-size: 0.85rem; color: #222; }
+.mp-meta { font-size: 0.7rem; color: #999; }
+.mp-votes { font-size: 0.7rem; color: #666; }
+
+.custom-pin { background: none !important; border: none !important; }
+.leaflet-popup-content-wrapper { border-radius: 10px; box-shadow: var(--shadow-md); }

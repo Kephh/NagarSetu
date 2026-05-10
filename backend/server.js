@@ -42,10 +42,14 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const httpServer = createServer(app);
 
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map(o => o.trim().replace(/\/$/, ''));
+
 // Socket.IO setup
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: allowedOrigins,
     methods: ['GET', 'POST'],
     credentials: true,
   },
@@ -74,7 +78,7 @@ app.use(helmet({
 
 // CORS — restrict origins
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  origin: allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -205,6 +209,7 @@ app.get('/uploads/:filename', async (req, res, next) => {
 });
 
 // ─── ROUTES ────────────────────────────────────────────────────────────────────
+app.get('/', (req, res) => res.json({ message: 'NagarSetu API is live', version: '1.0.0' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/incidents', incidentRoutes);

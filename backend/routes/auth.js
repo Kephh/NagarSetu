@@ -4,6 +4,8 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import AccessRequest from '../models/AccessRequest.js';
+import Group from '../models/Group.js';
+import TagAssignment from '../models/TagAssignment.js';
 import { AppError } from '../middleware/error.js';
 import { protect } from '../middleware/auth.js';
 import { validatePhone } from '../middleware/validate.js';
@@ -15,16 +17,30 @@ function generateOTP() {
   return crypto.randomInt(100000, 999999).toString();
 }
 
+function normalizeList(value) {
+  if (!value) return [];
+  if (Array.isArray(value)) return value.map((item) => String(item).trim()).filter(Boolean);
+  return String(value).split(',').map((item) => item.trim()).filter(Boolean);
+}
+
 // Generate JWT access token
-function generateAccessToken(userId) {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
+function tokenPayload(user) {
+  return {
+    id: user._id,
+    tenantId: user.tenantId,
+    role: user.role,
+  };
+}
+
+function generateAccessToken(user) {
+  return jwt.sign(tokenPayload(user), process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '15m',
   });
 }
 
 // Generate refresh token
-function generateRefreshToken(userId) {
-  return jwt.sign({ id: userId, type: 'refresh' }, process.env.JWT_REFRESH_SECRET, {
+function generateRefreshToken(user) {
+  return jwt.sign({ ...tokenPayload(user), type: 'refresh' }, process.env.JWT_REFRESH_SECRET, {
     expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   });
 }
@@ -35,10 +51,13 @@ router.post('/send-otp', validatePhone, async (req, res, next) => {
     const { phone } = req.body;
     
     // Find or create user
-    let user = await User.findOne({ phone }).select('+otp.code +otp.expiresAt +otp.attempts +otp.lastSent');
+    let user = await User.findOne({
+      phone,
+      $or: [{ tenantId: req.tenantId }, { tenantId: { $exists: false } }, { tenantId: null }],
+    }).select('+otp.code +otp.expiresAt +otp.attempts +otp.lastSent');
     
     if (!user) {
-      user = new User({ phone });
+      user = new User({ phone, tenantId: req.tenantId });
     }
 
     // Rate limit OTP sends: max 1 per 60 seconds (bypass in non-production environments)
@@ -88,7 +107,10 @@ router.post('/verify-otp', validatePhone, async (req, res, next) => {
       throw new AppError('Invalid OTP format', 400);
     }
 
-    const user = await User.findOne({ phone }).select('+otp.code +otp.expiresAt +otp.attempts');
+    const user = await User.findOne({
+      phone,
+      $or: [{ tenantId: req.tenantId }, { tenantId: { $exists: false } }, { tenantId: null }],
+    }).select('+otp.code +otp.expiresAt +otp.attempts');
     
     if (!user) {
       throw new AppError('No OTP request found for this number', 400);
@@ -123,8 +145,9 @@ router.post('/verify-otp', validatePhone, async (req, res, next) => {
     user.otp = { code: null, expiresAt: null, attempts: 0, lastSent: null };
     
     // Generate tokens
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    user.tenantId = user.tenantId || req.tenantId;
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
 
     // Store refresh token (keep max 5 sessions)
     if (!user.refreshTokens) user.refreshTokens = [];
@@ -152,9 +175,11 @@ router.post('/verify-otp', validatePhone, async (req, res, next) => {
       accessToken,
       user: {
         id: user._id,
+        tenantId: user.tenantId,
         phone: user.phone,
         name: user.name,
         role: user.role,
+        authorityLevel: user.authorityLevel,
         karma: user.karma,
         isNewUser: !user.name,
       },
@@ -175,8 +200,9 @@ router.post('/admin-login', async (req, res, next) => {
       throw new AppError('Invalid credentials or not an admin', 401);
     }
 
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    user.tenantId = user.tenantId || req.tenantId;
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
 
     // Limit sessions to 5
     if (!user.refreshTokens) user.refreshTokens = [];
@@ -197,7 +223,7 @@ router.post('/admin-login', async (req, res, next) => {
 
     res.json({
       accessToken,
-      user: { id: user._id, phone: user.phone, name: user.name, role: user.role },
+      user: { id: user._id, tenantId: user.tenantId, phone: user.phone, name: user.name, role: user.role, authorityLevel: user.authorityLevel },
     });
   } catch (error) { next(error); }
 });
@@ -205,15 +231,95 @@ router.post('/admin-login', async (req, res, next) => {
 // ─── POST /api/auth/request-access ───────────────────────────────────────────
 router.post('/request-access', async (req, res, next) => {
   try {
-    const { orgName, type, contactName, phone, email, pincodes, description } = req.body;
+    const {
+      orgName, type, contactName, phone, email, pincodes, areaNames,
+      description, department, authorityLevel, categoryScopes, departmentScopes,
+    } = req.body;
     
     const request = await AccessRequest.create({
+      tenantId: req.tenantId,
       orgName, type, contactName, phone, email,
-      operatingArea: { pincodes: pincodes?.split(',').map(p => p.trim()) || [] },
-      description
+      operatingArea: {
+        pincodes: normalizeList(pincodes).filter((p) => /^\d{6}$/.test(p)),
+        areaNames: normalizeList(areaNames),
+      },
+      department,
+      authorityLevel: Number(authorityLevel || 0),
+      categoryScopes: normalizeList(categoryScopes),
+      departmentScopes: normalizeList(departmentScopes),
+      description,
     });
 
     res.status(201).json({ message: 'Request submitted successfully. Admin will contact you.', requestId: request._id });
+  } catch (error) { next(error); }
+});
+
+// ─── GET /api/auth/access-requests (ADMIN ONLY) ──────────────────────────────
+router.get('/access-requests', protect, async (req, res, next) => {
+  try {
+    if (req.user.role !== 'admin') throw new AppError('Forbidden', 403);
+    const { status = 'pending' } = req.query;
+    const filter = { $or: [{ tenantId: req.tenantId }, { tenantId: { $exists: false } }, { tenantId: null }] };
+    if (status !== 'all') filter.status = status;
+
+    const requests = await AccessRequest.find(filter).sort({ createdAt: -1 }).lean();
+    res.json({ requests });
+  } catch (error) { next(error); }
+});
+
+// ─── PATCH /api/auth/access-requests/:id (ADMIN ONLY) ────────────────────────
+router.patch('/access-requests/:id', protect, async (req, res, next) => {
+  try {
+    if (req.user.role !== 'admin') throw new AppError('Forbidden', 403);
+    const { status, adminNote } = req.body;
+    
+    const request = await AccessRequest.findOne({ _id: req.params.id });
+    if (!request) throw new AppError('Request not found', 404);
+
+    if (status === 'approved' && request.status !== 'approved') {
+      // 1. Find or create user
+      let user = await User.findOne({ phone: request.phone });
+      if (!user) {
+        user = await User.create({
+          phone: request.phone,
+          name: request.contactName,
+          tenantId: request.tenantId,
+          role: 'citizen' // Start as citizen, tag gives powers
+        });
+      }
+
+      // 2. Create the Group
+      const group = await Group.create({
+        name: request.orgName,
+        tenantId: request.tenantId,
+        type: request.type,
+        description: request.description,
+        department: request.department,
+        authorityLevel: request.authorityLevel,
+        categoryScopes: request.categoryScopes,
+        departmentScopes: request.departmentScopes,
+        operatingArea: request.operatingArea,
+        isVerified: true,
+        createdBy: req.user._id
+      });
+
+      // 3. Create TagAssignment for the user
+      await TagAssignment.create({
+        tenantId: request.tenantId,
+        userId: user._id,
+        groupId: group._id,
+        role: 'admin',
+        taggedBy: req.user._id,
+        validFrom: new Date(),
+        description: 'Access Request Approved'
+      });
+    }
+
+    request.status = status;
+    request.adminNote = adminNote;
+    await request.save();
+
+    res.json({ message: `Request marked as ${status}`, request });
   } catch (error) { next(error); }
 });
 
@@ -244,8 +350,9 @@ router.post('/refresh', async (req, res, next) => {
     }
 
     // Generate new tokens
-    const newAccessToken = generateAccessToken(user._id);
-    const newRefreshToken = generateRefreshToken(user._id);
+    user.tenantId = user.tenantId || decoded.tenantId || req.tenantId;
+    const newAccessToken = generateAccessToken(user);
+    const newRefreshToken = generateRefreshToken(user);
 
     // Rotate refresh token
     user.refreshTokens = user.refreshTokens.filter((rt) => rt.token !== refreshToken);
@@ -330,9 +437,11 @@ router.put('/profile', protect, async (req, res, next) => {
     res.json({
       user: {
         id: user._id,
+        tenantId: user.tenantId,
         phone: user.phone,
         name: user.name,
         role: user.role,
+        authorityLevel: user.authorityLevel,
         karma: user.karma,
         location: user.location,
       },
@@ -347,9 +456,15 @@ router.get('/me', protect, async (req, res) => {
   res.json({
     user: {
       id: req.user._id,
+      tenantId: req.user.tenantId,
       phone: req.user.phone,
       name: req.user.name,
       role: req.user.role,
+      authorityLevel: req.user.authorityLevel,
+      organization: req.user.organization,
+      categoryScopes: req.user.categoryScopes,
+      departmentScopes: req.user.departmentScopes,
+      boundaryCodes: req.user.boundaryCodes,
       karma: req.user.karma,
       location: req.user.location,
       postCount: req.user.postCount,

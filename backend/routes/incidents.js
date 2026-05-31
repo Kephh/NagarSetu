@@ -10,8 +10,25 @@ import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { calculateIncidentCredibility } from '../services/contradictionLearning.js';
+import {
+  buildIncidentScopeFilter,
+  canViewSensitiveIncident,
+  resolveIncidentRouting,
+} from '../services/routingService.js';
+import { shadowAnalyzeIncident } from '../services/mlService.js';
 
 const router = express.Router();
+
+function tenantScopedIdFilter(req, id) {
+  return {
+    _id: id,
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
 
 const postLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 5,
@@ -35,11 +52,23 @@ router.post('/', protect, postLimiter,
         }
       }
 
+      const routing = resolveIncidentRouting({
+        category, severity, pincode, areaName, ward,
+      }, req.tenant);
+
       const data = {
+        tenantId: req.tenantId,
         title, description: description || '', category, subcategory: subcategory || null, severity,
+        effectiveSeverity: routing.effectiveSeverity,
         isUrgent: urgentFlag,
         location: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] },
         areaName, pincode: pincode || null, ward: ward || null,
+        department: routing.department,
+        targetDepartments: routing.targetDepartments,
+        visibilityDepartments: routing.visibilityDepartments,
+        boundaryCodes: routing.boundaryCodes,
+        routing: routing.routing,
+        sla: routing.sla,
         poster: req.user._id,
         isAnonymous: isAnonymous === 'true' || isAnonymous === true,
         showPosterName: showPosterName === 'true' || showPosterName === true,
@@ -69,6 +98,7 @@ router.post('/', protect, postLimiter,
 
       const incident = new Incident(data);
       await incident.save();
+      shadowAnalyzeIncident(incident);
 
       req.user.postCount += 1;
       if (urgentFlag) {
@@ -117,7 +147,11 @@ router.post('/', protect, postLimiter,
       }
 
       const io = req.app.get('io');
-      if (io) io.emit('new-incident', { id: incident._id, title: incident.title, category: incident.category, severity: incident.effectiveSeverity, areaName: incident.areaName, isUrgent: incident.isUrgent, location: incident.location });
+      if (io) {
+        io.emit('new-incident', { id: incident._id, title: incident.title, category: incident.category, severity: incident.effectiveSeverity, areaName: incident.areaName, isUrgent: incident.isUrgent, location: incident.location });
+        io.to(`tenant:${req.tenantId}`).emit('new-incident', { id: incident._id, category: incident.category, department: incident.department });
+        for (const code of incident.boundaryCodes || []) io.to(`boundary:${code}`).emit('new-incident', { id: incident._id });
+      }
 
       res.status(201).json({ incident });
     } catch (error) { next(error); }
@@ -128,33 +162,19 @@ router.post('/', protect, postLimiter,
 router.get('/', optionalAuth, async (req, res, next) => {
   try {
     const { page = 1, limit = 20, category, severity, status, lat, lng, radius = 5000, sort = 'score', search } = req.query;
-    const filter = { isHidden: false, isArchived: false };
+    const filter = buildIncidentScopeFilter(req.user, req, { activeOnly: false });
     if (category) filter.category = category;
     if (severity) filter.severity = severity;
     if (status) filter.status = status; else filter.status = { $nin: ['closed', 'verified'] };
     if (search) filter.$text = { $search: search };
     // Default geographic filtering based on query params
     if (lat && lng) {
-      filter.location = { $near: { $geometry: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] }, $maxDistance: parseInt(radius) } };
-    }
-
-    // --- NGO/Authority 30km limitation ---
-    if (req.user && ['ngo', 'authority'].includes(req.user.role)) {
-      const userCoords = req.user.location?.coordinates?.coordinates;
-      if (userCoords && userCoords.length === 2) {
-        filter.location = {
-          $near: {
-            $geometry: { type: 'Point', coordinates: userCoords },
-            $maxDistance: 30000 // 30km radius limit
-          }
-        };
-      } else if (req.user.organization?.operatingArea?.pincodes?.length) {
-        filter.pincode = { $in: req.user.organization.operatingArea.pincodes };
-        delete filter.location;
-      } else if (req.user.location?.homePincode) {
-        filter.pincode = req.user.location.homePincode;
-        delete filter.location;
+      // NGO/Authority max radius limitation
+      let searchRadius = parseInt(radius);
+      if (req.user && ['ngo', 'authority'].includes(req.user.role)) {
+        searchRadius = Math.min(searchRadius, 30000); // Max 30km
       }
+      filter.location = { $geoWithin: { $centerSphere: [ [parseFloat(lng), parseFloat(lat)], searchRadius / 6378100 ] } };
     }
 
     const p = Math.max(1, parseInt(page));
@@ -168,7 +188,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
 
     const sanitized = incidents.map((inc) => {
       const r = { ...inc };
-      if (inc.isSensitive && (!req.user || (req.user._id.toString() !== inc.poster?._id?.toString() && !['ngo', 'authority', 'admin'].includes(req.user.role)))) {
+      if (inc.isSensitive && !canViewSensitiveIncident(req.user, inc)) {
         if (r.photo) r.photo = { restricted: true };
         if (r.video) r.video = { restricted: true };
         if (r.resolutionProof) r.resolutionProof = { restricted: true };
@@ -187,31 +207,17 @@ router.get('/', optionalAuth, async (req, res, next) => {
 router.get('/map', optionalAuth, async (req, res, next) => {
   try {
     const { lat, lng, radius = 5000, category, status } = req.query;
-    const filter = { isHidden: false, isArchived: false };
+    const filter = buildIncidentScopeFilter(req.user, req, { activeOnly: false });
     if (category) filter.category = category;
     if (status) filter.status = status; else filter.status = { $nin: ['closed', 'verified'] };
     // Default geographic filtering based on query params
     if (lat && lng) {
-      filter.location = { $near: { $geometry: { type: 'Point', coordinates: [parseFloat(lng), parseFloat(lat)] }, $maxDistance: parseInt(radius) } };
-    }
-
-    // --- NGO/Authority 30km limitation ---
-    if (req.user && ['ngo', 'authority'].includes(req.user.role)) {
-      const userCoords = req.user.location?.coordinates?.coordinates;
-      if (userCoords && userCoords.length === 2) {
-        filter.location = {
-          $near: {
-            $geometry: { type: 'Point', coordinates: userCoords },
-            $maxDistance: 30000 // 30km radius limit
-          }
-        };
-      } else if (req.user.organization?.operatingArea?.pincodes?.length) {
-        filter.pincode = { $in: req.user.organization.operatingArea.pincodes };
-        delete filter.location;
-      } else if (req.user.location?.homePincode) {
-        filter.pincode = req.user.location.homePincode;
-        delete filter.location;
+      // NGO/Authority max radius limitation
+      let searchRadius = parseInt(radius);
+      if (req.user && ['ngo', 'authority'].includes(req.user.role)) {
+        searchRadius = Math.min(searchRadius, 30000); // Max 30km
       }
+      filter.location = { $geoWithin: { $centerSphere: [ [parseFloat(lng), parseFloat(lat)], searchRadius / 6378100 ] } };
     }
 
     const pins = await Incident.find(filter).select('title category effectiveSeverity severity status location areaName confirmCount disputeCount isUrgent createdAt').limit(500).lean();
@@ -222,11 +228,11 @@ router.get('/map', optionalAuth, async (req, res, next) => {
 // GET /api/incidents/:id
 router.get('/:id', optionalAuth, async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.id).populate('poster', 'name karma.tier karma.points').populate('resolvedBy', 'name role');
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id)).populate('poster', 'name karma.tier karma.points').populate('resolvedBy', 'name role');
     if (!incident) throw new AppError('Incident not found', 404);
 
     const result = incident.toObject();
-    if (result.isSensitive && (!req.user || (req.user._id.toString() !== result.poster?._id?.toString() && !['ngo', 'authority', 'admin'].includes(req.user.role)))) {
+    if (result.isSensitive && !canViewSensitiveIncident(req.user, result)) {
       if (result.photo) result.photo = { restricted: true };
       if (result.video) result.video = { restricted: true };
       if (result.resolutionProof) result.resolutionProof = { restricted: true };
@@ -248,7 +254,7 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 // POST /api/incidents/:id/follow
 router.post('/:id/follow', protect, async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
     const userId = req.user._id;
     const isF = incident.followers.includes(userId);
@@ -264,7 +270,7 @@ router.post('/:id/flag', protect, async (req, res, next) => {
   try {
     const { reason } = req.body;
     if (!reason || !['fake', 'hate_speech', 'privacy_violation', 'spam'].includes(reason)) throw new AppError('Valid flag reason required', 400);
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
     if (incident.flags.some((f) => f.flaggedBy.equals(req.user._id))) throw new AppError('Already flagged', 400);
     incident.flags.push({ flaggedBy: req.user._id, reason });
@@ -281,8 +287,10 @@ router.get('/:id/comments', optionalAuth, async (req, res, next) => {
   try {
     const { page = 1, limit = 20 } = req.query;
     const p = Math.max(1, parseInt(page)); const l = Math.min(50, Math.max(1, parseInt(limit)));
-    const comments = await Comment.find({ incident: req.params.id }).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).populate('user', 'name karma.tier role');
-    const total = await Comment.countDocuments({ incident: req.params.id });
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id)).select('_id');
+    if (!incident) throw new AppError('Incident not found', 404);
+    const comments = await Comment.find({ incident: incident._id }).sort({ createdAt: -1 }).skip((p - 1) * l).limit(l).populate('user', 'name karma.tier role');
+    const total = await Comment.countDocuments({ incident: incident._id });
     res.json({ comments, pagination: { page: p, limit: l, total, pages: Math.ceil(total / l) } });
   } catch (error) { next(error); }
 });
@@ -290,7 +298,7 @@ router.get('/:id/comments', optionalAuth, async (req, res, next) => {
 // POST /api/incidents/:id/comments
 router.post('/:id/comments', protect, validateCommentInput, async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
     const comment = new Comment({ incident: incident._id, user: req.user._id, text: req.body.text, isOfficial: ['ngo', 'authority'].includes(req.user.role), officialRole: ['ngo', 'authority'].includes(req.user.role) ? req.user.role : null });
     await comment.save();

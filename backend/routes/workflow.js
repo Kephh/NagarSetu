@@ -6,20 +6,42 @@ import { protect, authorize } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 import { upload, handleUploadError } from '../middleware/upload.js';
 import { settleKarma } from '../services/karmaService.js';
+import {
+  buildIncidentScopeFilter,
+  canOperateOnIncident,
+  computeSla,
+} from '../services/routingService.js';
 
 const router = express.Router();
+
+function tenantScopedIdFilter(req, id) {
+  return {
+    _id: id,
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
+
+function ensureWorkflowAccess(req, incident) {
+  if (!canOperateOnIncident(req.user, incident)) {
+    throw new AppError('This incident is outside your department or jurisdiction', 403, 'JURISDICTION_FORBIDDEN');
+  }
+}
 
 // ─── Department routing map ───
 const CATEGORY_DEPARTMENT = {
   infrastructure: 'roads',
-  disaster: 'general',
+  disaster: 'disaster_management',
   corruption: 'anti_corruption', // HARDCODED — never routed to local ward
-  environment: 'environment',
+  environment: 'sanitation',
   health_food: 'health',
   child_safety: 'child_welfare',
   women_safety: 'police',
   crime_safety: 'police',
-  consumer_fraud: 'general',
+  consumer_fraud: 'consumer_affairs',
   medical_emergency: 'health',
   fire_hazard: 'fire',
   other: 'general',
@@ -50,6 +72,7 @@ function getEffectiveSeverity(incident) {
 
 async function logStatusChange(incident, fromStatus, toStatus, user, extra = {}) {
   await StatusUpdate.create({
+    tenantId: incident.tenantId,
     incident: incident._id,
     fromStatus,
     toStatus,
@@ -64,8 +87,9 @@ async function logStatusChange(incident, fromStatus, toStatus, user, extra = {})
 // ────────────────────────────────────────────
 router.post('/:id/review', protect, authorize('ngo', 'authority', 'admin'), async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (incident.status !== 'reported') throw new AppError('Can only review reported incidents', 400);
 
     // Anti-corruption firewall
@@ -77,12 +101,7 @@ router.post('/:id/review', protect, authorize('ngo', 'authority', 'admin'), asyn
     incident.status = 'under_review';
 
     const sev = getEffectiveSeverity(incident);
-    incident.sla = {
-      acknowledgeDue: new Date(Date.now() + SLA_ACKNOWLEDGE[sev]),
-      resolveDue: new Date(Date.now() + SLA_RESOLVE[sev]),
-      breached: false,
-      breachCount: 0,
-    };
+    incident.sla = computeSla(sev, req.tenant);
 
     if (req.user.role === 'ngo') {
       incident.assignedTo = { ...incident.assignedTo?.toObject?.() || {}, ngo: req.user._id };
@@ -119,8 +138,9 @@ router.post('/:id/review', protect, authorize('ngo', 'authority', 'admin'), asyn
 router.post('/:id/dispatch', protect, authorize('ngo', 'admin'), async (req, res, next) => {
   try {
     const { volunteerName } = req.body;
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (incident.status !== 'under_review') throw new AppError('Must be under review to dispatch', 400);
 
     const prev = incident.status;
@@ -156,10 +176,12 @@ router.post('/:id/field-report', protect, authorize('ngo', 'authority', 'admin')
     const { note, photoUrl } = req.body;
     if (!note?.trim()) throw new AppError('Field report note is required', 400);
 
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
 
     const update = await StatusUpdate.create({
+      tenantId: incident.tenantId,
       incident: incident._id,
       fromStatus: incident.status,
       toStatus: incident.status, // Status doesn't change for field reports
@@ -187,8 +209,9 @@ router.post('/:id/field-report', protect, authorize('ngo', 'authority', 'admin')
 router.post('/:id/escalate', protect, authorize('ngo', 'admin'), async (req, res, next) => {
   try {
     const { department, note } = req.body;
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (!['under_review', 'dispatched'].includes(incident.status)) {
       throw new AppError('Must be under review or dispatched to escalate', 400);
     }
@@ -232,8 +255,9 @@ router.post('/:id/escalate', protect, authorize('ngo', 'admin'), async (req, res
 router.post('/:id/accept', protect, authorize('authority', 'admin'), async (req, res, next) => {
   try {
     const { officerName } = req.body;
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (incident.status !== 'escalated') throw new AppError('Can only accept escalated incidents', 400);
 
     const prev = incident.status;
@@ -270,8 +294,9 @@ router.post('/:id/reassign', protect, authorize('authority', 'admin'), async (re
     const { department, reason } = req.body;
     if (!department || !reason?.trim()) throw new AppError('Department and reason required', 400);
 
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (incident.reassignedOnce) throw new AppError('Can only reassign once', 400);
 
     // Cannot reassign corruption away from anti_corruption
@@ -317,8 +342,9 @@ router.post('/:id/resolve', protect, authorize('ngo', 'authority', 'admin'), upl
       throw new AppError('Resolution proof photo is required', 400);
     }
     
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (['resolved', 'verified', 'closed'].includes(incident.status)) {
       throw new AppError('Incident already resolved or closed', 400);
     }
@@ -378,8 +404,9 @@ router.post('/:id/close', protect, authorize('ngo', 'authority', 'admin'), async
     const { reason } = req.body;
     if (!reason?.trim()) throw new AppError('Reason for closing is required', 400);
 
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
 
     const prev = incident.status;
     incident.status = 'closed';
@@ -404,8 +431,9 @@ router.post('/:id/close', protect, authorize('ngo', 'authority', 'admin'), async
 // ────────────────────────────────────────────
 router.post('/:id/mark-not-urgent', protect, authorize('ngo', 'authority', 'admin'), async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
+    ensureWorkflowAccess(req, incident);
     if (!incident.isUrgent) throw new AppError('Incident is not marked urgent', 400);
 
     incident.isUrgent = false;
@@ -433,16 +461,16 @@ router.post('/:id/mark-not-urgent', protect, authorize('ngo', 'authority', 'admi
 router.get('/queue', protect, authorize('ngo', 'authority', 'admin'), async (req, res, next) => {
   try {
     const { status, severity, category, page = 1, limit = 20, view = 'active' } = req.query;
-    const filter = { isHidden: false, isArchived: false };
+    const filter = buildIncidentScopeFilter(req.user, req, { activeOnly: false });
 
     if (view === 'history') {
       filter.status = { $in: ['closed', 'verified'] };
       // History for specific user: they were either assigned or resolved it
-      filter.$or = [
+      filter.$and.push({ $or: [
         { 'assignedTo.ngo': req.user._id },
         { 'assignedTo.authority': req.user._id },
         { resolvedBy: req.user._id }
-      ];
+      ] });
     } else {
       // Filter by status
       if (status) filter.status = status;
@@ -452,42 +480,8 @@ router.get('/queue', protect, authorize('ngo', 'authority', 'admin'), async (req
     if (severity) filter.severity = severity;
     if (category) filter.category = category;
 
-    // Anti-corruption firewall: non-anti-corruption users never see corruption
-    if (req.user.organization?.department !== 'anti_corruption') {
-      filter.category = filter.category || { $ne: 'corruption' };
-      if (typeof filter.category === 'string' && filter.category === 'corruption') {
-        throw new AppError('Corruption cases are handled by Anti-Corruption department only', 403);
-      }
-    }
-
-    // Authority sees only their department's categories
-    if (req.user.role === 'authority' && req.user.organization?.department) {
-      const dept = req.user.organization.department;
-      if (!category) {
-        const deptCategories = Object.entries(CATEGORY_DEPARTMENT)
-          .filter(([, d]) => d === dept)
-          .map(([cat]) => cat);
-        if (deptCategories.length > 0) {
-          filter.category = { $in: deptCategories };
-        }
-      }
-    }
-
-    // --- NGO/Authority 30km limitation & fallback ---
-    if (view !== 'history' && ['ngo', 'authority'].includes(req.user.role)) {
-      const userCoords = req.user.location?.coordinates?.coordinates;
-      if (userCoords && userCoords.length === 2) {
-        filter.location = {
-          $near: {
-            $geometry: { type: 'Point', coordinates: userCoords },
-            $maxDistance: 30000 // 30km radius limit
-          }
-        };
-      } else if (req.user.role === 'ngo' && req.user.organization?.operatingArea?.pincodes?.length) {
-        filter.pincode = { $in: req.user.organization.operatingArea.pincodes };
-      } else if (req.user.location?.homePincode) {
-        filter.pincode = req.user.location.homePincode;
-      }
+    if (typeof category === 'string' && category === 'corruption' && req.user.organization?.department !== 'anti_corruption' && req.user.role !== 'admin') {
+      throw new AppError('Corruption cases are handled by Anti-Corruption department only', 403);
     }
 
     const p = Math.max(1, parseInt(page));
@@ -517,7 +511,10 @@ router.get('/queue', protect, authorize('ngo', 'authority', 'admin'), async (req
 // ────────────────────────────────────────────
 router.get('/:id/timeline', async (req, res, next) => {
   try {
-    const updates = await StatusUpdate.find({ incident: req.params.id })
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id)).select('_id');
+    if (!incident) throw new AppError('Incident not found', 404);
+
+    const updates = await StatusUpdate.find({ incident: incident._id })
       .sort({ createdAt: 1 })
       .populate('changedBy', 'name role organization.name')
       .lean();

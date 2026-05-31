@@ -3,15 +3,30 @@ import ContactRequest from '../models/ContactRequest.js';
 import Incident from '../models/Incident.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
+import { canOperateOnIncident } from '../services/routingService.js';
 
 const router = express.Router();
+
+function tenantScopedIdFilter(req, id) {
+  return {
+    _id: id,
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
 
 // POST /api/contact/:incidentId/request — Request contact with poster
 router.post('/:incidentId/request', protect, authorize('ngo', 'authority', 'admin'), async (req, res, next) => {
   try {
     const { reason } = req.body;
-    const incident = await Incident.findById(req.params.incidentId);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.incidentId));
     if (!incident) throw new AppError('Incident not found', 404);
+    if (!canOperateOnIncident(req.user, incident)) {
+      throw new AppError('This incident is outside your department or jurisdiction', 403, 'JURISDICTION_FORBIDDEN');
+    }
 
     // Check for existing pending request
     const existing = await ContactRequest.findOne({
@@ -25,6 +40,7 @@ router.post('/:incidentId/request', protect, authorize('ngo', 'authority', 'admi
       incident: incident._id,
       requester: req.user._id,
       poster: incident.poster,
+      tenantId: incident.tenantId,
       requesterRole: req.user.role,
       reason: reason || '',
     });
@@ -53,7 +69,10 @@ router.post('/:requestId/respond', protect, async (req, res, next) => {
       throw new AppError('Action must be "approve" or "decline"', 400);
     }
 
-    const request = await ContactRequest.findById(req.params.requestId);
+    const request = await ContactRequest.findOne({
+      _id: req.params.requestId,
+      $or: [{ tenantId: req.tenantId }, { tenantId: { $exists: false } }, { tenantId: null }],
+    });
     if (!request) throw new AppError('Contact request not found', 404);
     if (!request.poster.equals(req.user._id)) {
       throw new AppError('Only the poster can respond', 403);
@@ -83,6 +102,7 @@ router.post('/:requestId/respond', protect, async (req, res, next) => {
 router.get('/my-requests', protect, async (req, res, next) => {
   try {
     const requests = await ContactRequest.find({
+      $or: [{ tenantId: req.tenantId }, { tenantId: { $exists: false } }, { tenantId: null }],
       poster: req.user._id,
       status: 'pending',
     })

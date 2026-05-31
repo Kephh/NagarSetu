@@ -1,7 +1,21 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { DEFAULT_TENANT_ID } from '../config/governance.js';
+import Counter from './Counter.js';
 
 const userSchema = new mongoose.Schema({
+  tenantId: {
+    type: String,
+    default: DEFAULT_TENANT_ID,
+    index: true,
+    trim: true,
+  },
+  readableId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    index: true,
+  },
   phone: {
     type: String,
     required: true,
@@ -27,6 +41,26 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['citizen', 'ngo', 'authority', 'admin'],
     default: 'citizen',
+  },
+  authorityLevel: {
+    type: Number,
+    min: 0,
+    max: 5,
+    default: 0,
+  },
+  categoryScopes: [String],
+  departmentScopes: [String],
+  boundaryCodes: [String],
+  jurisdiction: {
+    country: { type: String, default: 'IN' },
+    authorityLevel: { type: Number, min: 0, max: 5, default: 0 },
+    department: String,
+    departmentScopes: [String],
+    categoryScopes: [String],
+    pincodes: [{ type: String, match: /^\d{6}$/ }],
+    areaNames: [String],
+    boundaryCodes: [String],
+    notes: String,
   },
   karma: {
     points: { type: Number, default: 10, min: 0 },
@@ -70,10 +104,14 @@ const userSchema = new mongoose.Schema({
     name: { type: String, trim: true, maxlength: 120 },
     department: {
       type: String,
-      enum: ['roads', 'health', 'police', 'child_welfare', 'environment',
+      enum: ['roads', 'sanitation', 'health', 'police', 'child_welfare',
+             'disaster_management', 'consumer_affairs', 'environment',
              'anti_corruption', 'fire', 'women_welfare', 'general', null],
       default: null,
     },
+    authorityLevel: { type: Number, min: 0, max: 5, default: 0 },
+    departmentScopes: [String],
+    categoryScopes: [String],
     operatingArea: {
       pincodes: [{ type: String, match: /^\d{6}$/ }],
       areaNames: [String],
@@ -125,6 +163,9 @@ const userSchema = new mongoose.Schema({
 
 // Geospatial index
 userSchema.index({ 'location.coordinates': '2dsphere' });
+userSchema.index({ tenantId: 1, role: 1 });
+userSchema.index({ tenantId: 1, 'organization.department': 1 });
+userSchema.index({ tenantId: 1, boundaryCodes: 1 });
 
 // Karma tier calculation
 userSchema.methods.updateKarmaTier = function () {
@@ -202,9 +243,18 @@ userSchema.methods.penalizeUrgencyMisuse = function () {
   }
 };
 
-userSchema.pre('save', function (next) {
+userSchema.pre('save', async function (next) {
   if (this.isModified('karma.points')) {
     this.updateKarmaTier();
+  }
+  // Generate readable ID on first save
+  if (this.isNew && !this.readableId) {
+    try {
+      const seq = await Counter.getNextSequence('userId');
+      this.readableId = `NS-${seq}`;
+    } catch (err) {
+      console.warn('[User] Failed to generate readableId, will retry:', err.message);
+    }
   }
   next();
 });

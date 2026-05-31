@@ -31,8 +31,17 @@ import workflowRoutes from './routes/workflow.js';
 import contactRoutes from './routes/contact.js';
 import dashboardRoutes from './routes/dashboard.js';
 import groupRoutes from './routes/groups.js';
+import configRoutes from './routes/config.js';
+import adminRoutes from './routes/admin.js';
+import notificationRoutes from './routes/notifications.js';
 import { scheduleContradictionTraining } from './jobs/contradictionTraining.js';
+import { runSlaCheck } from './jobs/slaCheck.js';
+import { runKarmaDecay } from './jobs/karmaDecay.js';
+import { runArchiveIncidents } from './jobs/archiveIncidents.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { resolveTenant } from './middleware/tenant.js';
+import { DEFAULT_TENANT_ID } from './config/governance.js';
+import { resolveIncidentRouting } from './services/routingService.js';
 
 dotenv.config();
 
@@ -81,7 +90,7 @@ app.use(cors({
   origin: allowedOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Tenant-ID', 'X-Tenant'],
   maxAge: 86400,
 }));
 
@@ -119,6 +128,8 @@ const globalLimiter = rateLimit({
 });
 app.use('/api', globalLimiter);
 
+app.use('/api', resolveTenant);
+
 // Stricter rate limiter for auth endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -135,7 +146,7 @@ app.get('/uploads/:filename', async (req, res, next) => {
   try {
     const filename = req.params.filename;
     const filePath = path.join(__dirname, 'uploads', filename);
-    
+
     // Check if file exists
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ error: 'File not found' });
@@ -187,10 +198,10 @@ app.get('/uploads/:filename', async (req, res, next) => {
       return res.status(403).json({ error: 'Access denied: User not found' });
     }
 
-    const isAuthorized = 
-      user.role === 'admin' || 
-      user.role === 'authority' || 
-      user.role === 'ngo' || 
+    const isAuthorized =
+      user.role === 'admin' ||
+      user.role === 'authority' ||
+      user.role === 'ngo' ||
       (incident.poster && incident.poster.toString() === user._id.toString());
 
     if (!isAuthorized) {
@@ -201,7 +212,7 @@ app.get('/uploads/:filename', async (req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Cache-Control', 'private, max-age=86400');
     return res.sendFile(filePath);
-    
+
   } catch (error) {
     console.error('[Media] Serve error:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -223,10 +234,13 @@ app.use('/api/workflow', workflowRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/groups', groupRoutes);
+app.use('/api/config', configRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', tenantId: req.tenantId, timestamp: new Date().toISOString() });
 });
 
 // ─── ERROR HANDLING ────────────────────────────────────────────────────────────
@@ -247,8 +261,20 @@ io.on('connection', (socket) => {
     socket.leave(`area:${areaId}`);
   });
 
+  socket.on('join-tenant', (tenantId) => {
+    socket.join(`tenant:${tenantId}`);
+  });
+
+  socket.on('join-boundary', (boundaryCode) => {
+    socket.join(`boundary:${boundaryCode}`);
+  });
+
   socket.on('join-incident', (incidentId) => {
     socket.join(`incident:${incidentId}`);
+  });
+
+  socket.on('join-user', (userId) => {
+    socket.join(`user:${userId}`);
   });
 
   socket.on('disconnect', () => {
@@ -278,19 +304,21 @@ async function startServer() {
   // Ensure Admin account exists
   const adminPhone = '+919999999999';
   const adminExists = await User.findOne({ phone: adminPhone });
-  
+
   if (!adminExists || adminExists.role !== 'admin' || !adminExists.passwordHash) {
     console.log('[DB] Seeding/Updating system admin...');
     const adminPassword = 'adminPassword123';
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(adminPassword, salt);
-    
+
     await User.findOneAndUpdate(
       { phone: adminPhone },
-      { 
+      {
         phone: adminPhone,
         name: 'NagarSetu Admin',
+        tenantId: DEFAULT_TENANT_ID,
         role: 'admin',
+        authorityLevel: 5,
         passwordHash,
         isVerified: true,
         karma: { points: 1000, tier: 'civic_guardian' },
@@ -306,6 +334,7 @@ async function startServer() {
   if ((await User.countDocuments()) <= 1) { // Only admin exists
     const user = await User.create({
       phone: '+919876543210', name: 'Demo Citizen', isVerified: true,
+      tenantId: DEFAULT_TENANT_ID,
       karma: { points: 150, tier: 'active' },
     });
 
@@ -319,7 +348,18 @@ async function startServer() {
     ];
 
     for (const inc of incidents) {
-      const created = await Incident.create(inc);
+      const routing = resolveIncidentRouting(inc, { id: DEFAULT_TENANT_ID });
+      const created = await Incident.create({
+        ...inc,
+        tenantId: DEFAULT_TENANT_ID,
+        effectiveSeverity: routing.effectiveSeverity,
+        department: routing.department,
+        targetDepartments: routing.targetDepartments,
+        visibilityDepartments: routing.visibilityDepartments,
+        boundaryCodes: routing.boundaryCodes,
+        routing: routing.routing,
+        sla: routing.sla,
+      });
       created.confirmCount = Math.floor(Math.random() * 30) + 2;
       created.disputeCount = Math.floor(Math.random() * 5);
       created.commentCount = Math.floor(Math.random() * 8);
@@ -332,12 +372,14 @@ async function startServer() {
     // Seed NGO user
     await User.create({
       phone: '+919876543211', name: 'Pune Civic Watch', isVerified: true,
+      tenantId: DEFAULT_TENANT_ID,
       role: 'ngo',
       karma: { points: 300, tier: 'trusted' },
       organization: {
         name: 'Pune Civic Watch',
         operatingArea: { pincodes: ['411005', '411038', '411045', '411001'], areaNames: ['Pune'] },
         skillTags: ['infrastructure', 'environment', 'health_food'],
+        categoryScopes: ['infrastructure', 'environment', 'health_food', 'disaster'],
         volunteers: [
           { name: 'Rajesh Volunteer', phone: '+919999999901', active: true },
           { name: 'Priya Fieldworker', phone: '+919999999902', active: true },
@@ -348,11 +390,15 @@ async function startServer() {
     // Seed Authority user
     await User.create({
       phone: '+919876543212', name: 'PMC Roads Division', isVerified: true,
+      tenantId: DEFAULT_TENANT_ID,
       role: 'authority',
+      authorityLevel: 2,
       karma: { points: 500, tier: 'ward_champion' },
       organization: {
         name: 'Pune Municipal Corporation — Roads',
         department: 'roads',
+        authorityLevel: 2,
+        categoryScopes: ['infrastructure'],
         operatingArea: { pincodes: ['411005', '411038', '411045', '411001'], areaNames: ['Pune'] },
       },
     });
@@ -361,6 +407,20 @@ async function startServer() {
   }
 
   scheduleContradictionTraining();
+  runSlaCheck().catch((err) => console.warn('[SLA] Initial check failed:', err.message));
+  setInterval(() => {
+    runSlaCheck().catch((err) => console.warn('[SLA] Scheduled check failed:', err.message));
+  }, 15 * 60 * 1000).unref?.();
+
+  // Karma decay — run weekly (every 7 days)
+  setInterval(() => {
+    runKarmaDecay().catch((err) => console.warn('[KarmaDecay] Failed:', err.message));
+  }, 7 * 24 * 60 * 60 * 1000).unref?.();
+
+  // Archive old incidents — run daily
+  setInterval(() => {
+    runArchiveIncidents().catch((err) => console.warn('[Archive] Failed:', err.message));
+  }, 24 * 60 * 60 * 1000).unref?.();
 
   httpServer.listen(PORT, () => {
     console.log(`[Server] NagarSetu API running on port ${PORT}`);

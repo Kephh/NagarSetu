@@ -207,3 +207,20 @@
 .search-list button:hover { background: var(--bg-elevated); }
 .sl-title { font-size: 0.85rem; font-weight: 600; color: var(--text); }
 .sl-area { font-size: 0.75rem; color: var(--text-muted); }
+
+/* Notification Bell Badge */
+.notification-btn { position: relative; }
+.notif-badge {
+  position: absolute; top: -2px; right: -2px;
+  background: var(--severity-critical, #e74c3c);
+  color: #fff; font-size: 0.6rem; font-weight: 800;
+  min-width: 16px; height: 16px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 3px; line-height: 1;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  animation: notif-pop 0.3s var(--ease-spring);
+}
+@keyframes notif-pop {
+  0% { transform: scale(0); }
+  100% { transform: scale(1); }
+}

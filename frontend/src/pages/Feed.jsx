@@ -88,23 +88,23 @@ export default function Feed() {
         </header>
 
         <div className="feed-controls animate-fade">
-        <div className="filter-chips">
-          <button className={`chip ${!category ? 'active' : ''}`} onClick={() => applyFilter('')}>All</button>
-          {CATEGORIES.slice(0, 8).map(c => (
-            <button key={c.value} className={`chip ${category === c.value ? 'active' : ''}`}
-              onClick={() => applyFilter(c.value)}>
-              {c.icon} {c.label}
+          <div className="filter-chips">
+            <button className={`chip ${!category ? 'active' : ''}`} onClick={() => applyFilter('')}>All</button>
+            {CATEGORIES.slice(0, 8).map(c => (
+              <button key={c.value} className={`chip ${category === c.value ? 'active' : ''}`}
+                onClick={() => applyFilter(c.value)}>
+                {c.icon} {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="sort-btns">
+            <button className={`sort-btn ${sort === 'score' ? 'active' : ''}`} onClick={() => applySort('score')}>
+              <TrendingUp size={14} /> Trending
             </button>
-          ))}
-        </div>
-        <div className="sort-btns">
-          <button className={`sort-btn ${sort === 'score' ? 'active' : ''}`} onClick={() => applySort('score')}>
-            <TrendingUp size={14} /> Trending
-          </button>
-          <button className={`sort-btn ${sort === 'recent' ? 'active' : ''}`} onClick={() => applySort('recent')}>
-            <Clock size={14} /> Recent
-          </button>
-        </div>
+            <button className={`sort-btn ${sort === 'recent' ? 'active' : ''}`} onClick={() => applySort('recent')}>
+              <Clock size={14} /> Recent
+            </button>
+          </div>
         </div>
       </div>
 
@@ -128,8 +128,8 @@ export default function Feed() {
       )}
 
       {hasMore && incidents.length > 0 && !loading && (
-        <div className="loading-more-indicator" style={{textAlign: 'center', padding: '1rem'}}>
-          <div className="spinner" style={{width: '20px', height: '20px'}} />
+        <div className="loading-more-indicator" style={{ textAlign: 'center', padding: '1rem' }}>
+          <div className="spinner" style={{ width: '20px', height: '20px' }} />
         </div>
       )}
 

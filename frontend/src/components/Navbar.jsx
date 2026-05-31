@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useState, useRef, useEffect } from 'react';
-import { MapPin, Plus, User, LogOut, Search, Sun, Moon, LayoutDashboard, Home, Flame, Info, ClipboardList, Users, Settings, Shield } from 'lucide-react';
+import { MapPin, Plus, User, LogOut, Search, Sun, Moon, LayoutDashboard, Home, Flame, Info, ClipboardList, Users, Settings, Shield, Bell, Eye } from 'lucide-react';
 import { api } from '../api';
 import './Navbar.css';
 
@@ -16,6 +16,13 @@ export default function Navbar() {
   const [searchResults, setSearchResults] = useState([]);
   const searchRef = useRef(null);
   const debounceRef = useRef(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Fetch unread notification count
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    api.getUnreadCount().then(data => setUnreadCount(data.count || 0)).catch(() => {});
+  }, [isLoggedIn, location]);
 
   useEffect(() => { setSearchOpen(false); }, [location]);
 
@@ -94,9 +101,13 @@ export default function Navbar() {
                 <ClipboardList size={20} />
                 <span>Worklist</span>
               </Link>
+              <Link to="/following" className={`sb-link ${isActive('/following') ? 'active' : ''}`}>
+                <Eye size={20} />
+                <span>Following</span>
+              </Link>
               <Link to="/groups" className={`sb-link ${isActive('/groups') ? 'active' : ''}`}>
                 <Users size={20} />
-                <span>Organizations</span>
+                <span>My Groups</span>
               </Link>
               <Link to="/profile" className={`sb-link ${isActive('/profile') ? 'active' : ''}`}>
                 <Settings size={20} />
@@ -120,6 +131,12 @@ export default function Navbar() {
         <div className="sb-bottom">
           <div className="sb-top-actions">
             <SearchComponent />
+            {isLoggedIn && (
+              <Link to="/notifications" className="sb-icon-btn notification-btn" aria-label="Notifications" title="Notifications">
+                <Bell size={18} />
+                {unreadCount > 0 && <span className="notif-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+              </Link>
+            )}
             <Link to="/about" className="sb-icon-btn" aria-label="About NagarSetu" title="About NagarSetu">
               <Info size={18} />
             </Link>
@@ -151,7 +168,7 @@ export default function Navbar() {
           {isLoggedIn && (
             <Link to="/post" className="btn btn-primary sb-post-btn">
               <Plus size={16} strokeWidth={2.5} />
-              <span>Report Issue</span>
+              <span>Report Incident</span>
             </Link>
           )}
         </div>
@@ -165,6 +182,12 @@ export default function Navbar() {
         </Link>
         <div className="mh-actions">
           <SearchComponent mobile />
+          {isLoggedIn && (
+            <Link to="/notifications" className="icon-btn notification-btn" aria-label="Notifications">
+              <Bell size={18} />
+              {unreadCount > 0 && <span className="notif-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            </Link>
+          )}
           <Link to="/about" className="icon-btn" aria-label="About NagarSetu" title="About NagarSetu">
             <Info size={18} />
           </Link>

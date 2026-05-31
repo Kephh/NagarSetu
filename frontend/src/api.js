@@ -5,16 +5,25 @@ function getToken() {
   return localStorage.getItem('nagarsetu_token');
 }
 
+export function getTenantId() {
+  if (import.meta.env.VITE_TENANT_ID) return import.meta.env.VITE_TENANT_ID;
+  const host = window.location.hostname;
+  if (!host || host === 'localhost' || host === '127.0.0.1') return 'nagarsetu-demo';
+  const parts = host.split('.');
+  if (parts.length >= 3 && !['www', 'api', 'admin'].includes(parts[0])) return parts[0];
+  return 'nagarsetu-demo';
+}
+
 async function request(endpoint, options = {}) {
   const token = getToken();
-  const headers = { ...options.headers };
+  const headers = { 'X-Tenant-ID': getTenantId(), ...options.headers };
   if (token) headers['Authorization'] = `Bearer ${token}`;
   if (!(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
 
   const res = await fetch(`${API}${endpoint}`, { ...options, headers, credentials: 'include' });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
     // Try refresh if 401
@@ -29,7 +38,11 @@ async function request(endpoint, options = {}) {
 
 async function refreshToken() {
   try {
-    const res = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' } });
+    const res = await fetch(`${API}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-Tenant-ID': getTenantId() },
+    });
     if (!res.ok) { localStorage.removeItem('nagarsetu_token'); return false; }
     const data = await res.json();
     localStorage.setItem('nagarsetu_token', data.accessToken);
@@ -42,6 +55,11 @@ export const api = {
   sendOtp: (phone) => request('/auth/send-otp', { method: 'POST', body: JSON.stringify({ phone }) }),
   verifyOtp: (phone, otp) => request('/auth/verify-otp', { method: 'POST', body: JSON.stringify({ phone, otp }) }),
   getMe: () => request('/auth/me'),
+  getTenantConfig: () => request('/config/tenant'),
+  getBoundaries: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/config/boundaries${q ? `?${q}` : ''}`);
+  },
   updateProfile: (data) => request('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
   adminLogin: (data) => request('/auth/admin-login', { method: 'POST', body: JSON.stringify(data) }),
   requestAccess: (data) => request('/auth/request-access', { method: 'POST', body: JSON.stringify(data) }),
@@ -86,20 +104,41 @@ export const api = {
   getKarmaTiers: () => request('/karma/tiers'),
 
   // Users
-  updateProfile: (data) => request('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
   getMyPosts: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/users/my-posts${query ? `?${query}` : ''}`);
   },
+  getFollowedIncidents: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/users/followed${query ? `?${query}` : ''}`);
+  },
 
   // Groups
   getMyGroups: () => request('/groups/my-groups'),
+  discoverGroups: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/groups/discover?${q}`);
+  },
   createGroup: (data) => request('/groups', { method: 'POST', body: JSON.stringify(data) }),
-  joinGroup: (id) => request(`/groups/${id}/join`, { method: 'POST' }),
+  joinGroup: (id, reason) => request(`/groups/${id}/request-join`, { method: 'POST', body: JSON.stringify({ reason }) }),
   switchContext: (groupId) => request('/groups/switch', { method: 'POST', body: JSON.stringify({ groupId }) }),
-  updateMemberRole: (groupId, userId, role) => request(`/groups/${groupId}/members/${userId}`, {
+  getGroupMembers: (groupId, status = 'active') => request(`/groups/${groupId}/members?status=${status}`),
+  updateMemberRole: (groupId, tagId, role) => request(`/groups/${groupId}/members/${tagId}`, {
     method: 'PATCH', body: JSON.stringify({ role })
   }),
+  tagUser: (groupId, data) => request(`/groups/${groupId}/tag`, { method: 'POST', body: JSON.stringify(data) }),
+  revokeTag: (groupId, tagId, reason) => request(`/groups/${groupId}/revoke/${tagId}`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  getTagRequests: () => request('/groups/tag-requests'),
+  approveTagRequest: (groupId, tagId, data) => request(`/groups/${groupId}/approve/${tagId}`, { method: 'POST', body: JSON.stringify(data) }),
+  rejectTagRequest: (groupId, tagId, reason) => request(`/groups/${groupId}/reject/${tagId}`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  getUnverifiedGroups: () => request('/groups/unverified'),
+  verifyGroup: (groupId) => request(`/groups/${groupId}/verify`, { method: 'POST' }),
+  rejectGroup: (groupId) => request(`/groups/${groupId}/reject-group`, { method: 'POST' }),
+  searchUsers: (q) => request(`/users/search?q=${encodeURIComponent(q)}`),
+
+  // Admin Access Requests
+  getAccessRequests: (status = 'pending') => request(`/auth/access-requests?status=${status}`),
+  updateAccessRequest: (id, data) => request(`/auth/access-requests/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   // Areas
   searchAreas: (q) => request(`/areas/search?q=${encodeURIComponent(q)}`),
@@ -146,6 +185,21 @@ export const api = {
 
   // Dashboard
   getDashboardStats: () => request('/dashboard/stats'),
+
+  // Notifications
+  getNotifications: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/notifications?${q}`);
+  },
+  markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () => request('/notifications/read-all', { method: 'POST' }),
+  getUnreadCount: () => request('/notifications/unread-count'),
+
+  // Tenant Admin
+  getAccessRequests: (status = 'pending') => request(`/admin/access-requests?status=${status}`),
+  approveAccess: (id, data) => request(`/admin/access-requests/${id}/approve`, { method: 'POST', body: JSON.stringify(data) }),
+  rejectAccess: (id, data) => request(`/admin/access-requests/${id}/reject`, { method: 'POST', body: JSON.stringify(data) }),
+  updateUserScope: (id, data) => request(`/admin/users/${id}/scope`, { method: 'PATCH', body: JSON.stringify(data) }),
 };
 
 export function setToken(token) { localStorage.setItem('nagarsetu_token', token); }

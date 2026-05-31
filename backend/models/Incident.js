@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import stringSimilarity from 'string-similarity';
 import { findBestContradiction } from '../services/contradictionLearning.js';
+import { DEFAULT_TENANT_ID } from '../config/governance.js';
 
 const CATEGORIES = [
   'infrastructure', 'disaster', 'corruption', 'environment',
@@ -17,13 +18,24 @@ const STATUSES = [
 
 // Categories that enforce minimum severity
 const SEVERITY_FLOORS = {
+  disaster: 'high',
+  corruption: 'high',
+  health_food: 'medium',
   child_safety: 'high',
   women_safety: 'high',
+  crime_safety: 'high',
+  consumer_fraud: 'medium',
   medical_emergency: 'critical',
   fire_hazard: 'critical',
 };
 
 const incidentSchema = new mongoose.Schema({
+  tenantId: {
+    type: String,
+    default: DEFAULT_TENANT_ID,
+    index: true,
+    trim: true,
+  },
   title: {
     type: String,
     required: [true, 'Title is required'],
@@ -87,6 +99,26 @@ const incidentSchema = new mongoose.Schema({
     match: [/^\d{6}$/, 'Invalid pincode'],
   },
   ward: String,
+  boundaryCodes: [String],
+  department: {
+    type: String,
+    index: true,
+    default: 'general',
+  },
+  targetDepartments: [String],
+  visibilityDepartments: [String],
+  routing: {
+    primaryDepartment: String,
+    supportDepartments: [String],
+    routeReason: String,
+    routedAt: Date,
+    confidence: { type: Number, default: 1 },
+    ml: {
+      status: { type: String, enum: ['pending', 'complete', 'skipped', 'failed'], default: 'pending' },
+      lastCheckedAt: Date,
+      summary: mongoose.Schema.Types.Mixed,
+    },
+  },
   // Privacy
   poster: {
     type: mongoose.Schema.Types.ObjectId,
@@ -210,6 +242,10 @@ const incidentSchema = new mongoose.Schema({
 // Geospatial index for map and proximity
 incidentSchema.index({ location: '2dsphere' });
 incidentSchema.index({ category: 1, status: 1 });
+incidentSchema.index({ tenantId: 1, category: 1, status: 1 });
+incidentSchema.index({ tenantId: 1, department: 1, status: 1 });
+incidentSchema.index({ tenantId: 1, targetDepartments: 1, status: 1 });
+incidentSchema.index({ tenantId: 1, boundaryCodes: 1, status: 1 });
 incidentSchema.index({ pincode: 1 });
 incidentSchema.index({ areaName: 'text', title: 'text', description: 'text' });
 incidentSchema.index({ feedScore: -1, createdAt: -1 });
@@ -265,6 +301,11 @@ incidentSchema.statics.checkDuplicate = async function (incident) {
 
   const nearby = await this.find({
     _id: { $ne: incident._id },
+    $or: [
+      { tenantId: incident.tenantId || DEFAULT_TENANT_ID },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
     status: { $in: ['reported', 'under_review'] },
     createdAt: { $gte: fortyEightHoursAgo },
     category: incident.category, // Duplicates must be same category
@@ -273,7 +314,7 @@ incidentSchema.statics.checkDuplicate = async function (incident) {
         $geometry: incident.location,
         $maxDistance: 200, // 200 meters
       },
-    },
+  },
   }).limit(10);
 
   if (nearby.length === 0) return null;

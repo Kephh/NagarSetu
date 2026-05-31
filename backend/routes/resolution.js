@@ -6,8 +6,20 @@ import { protect } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
 import { upload, handleUploadError } from '../middleware/upload.js';
 import { settleKarma } from '../services/karmaService.js';
+import { canOperateOnIncident } from '../services/routingService.js';
 
 const router = express.Router();
+
+function tenantScopedIdFilter(req, id) {
+  return {
+    _id: id,
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
 
 // POST /api/incidents/:id/resolve — mark incident resolved
 router.post('/:id/resolve', protect, upload.single('proof'), handleUploadError, async (req, res, next) => {
@@ -21,7 +33,7 @@ router.post('/:id/resolve', protect, upload.single('proof'), handleUploadError, 
       throw new AppError('Resolution proof photo is required', 400);
     }
     
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
     if (['resolved', 'verified', 'closed'].includes(incident.status)) {
       throw new AppError('Incident already resolved', 400);
@@ -29,7 +41,7 @@ router.post('/:id/resolve', protect, upload.single('proof'), handleUploadError, 
 
     // Only poster, authority, or NGO can resolve
     const isOwner = incident.poster.equals(req.user._id);
-    const isPrivileged = ['authority', 'ngo', 'admin'].includes(req.user.role);
+    const isPrivileged = ['authority', 'ngo', 'admin'].includes(req.user.role) && canOperateOnIncident(req.user, incident);
     if (!isOwner && !isPrivileged) throw new AppError('Not authorized to resolve', 403);
 
     incident.status = 'resolved';
@@ -59,9 +71,12 @@ router.post('/:id/resolve', protect, upload.single('proof'), handleUploadError, 
 // POST /api/incidents/:id/verify — citizen confirms resolution is real
 router.post('/:id/verify', protect, async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.id);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.id));
     if (!incident) throw new AppError('Incident not found', 404);
     if (incident.status !== 'resolved') throw new AppError('Incident is not resolved yet', 400);
+    if (!incident.poster.equals(req.user._id) && req.user.role !== 'admin') {
+      throw new AppError('Only the original reporter can verify the resolution', 403);
+    }
 
     incident.status = 'verified';
     await incident.save();

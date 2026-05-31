@@ -35,6 +35,7 @@ export default function CreatePost() {
   const { success: toastSuccess, error: toastError } = useToast();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [tenantConfig, setTenantConfig] = useState(null);
 
   // Form
   const [title, setTitle] = useState('');
@@ -70,6 +71,10 @@ export default function CreatePost() {
 
   // Auto-detect GPS on mount
   useEffect(() => {
+    api.getTenantConfig()
+      .then(setTenantConfig)
+      .catch(() => setTenantConfig(null));
+
     if ('geolocation' in navigator) {
       setGpsStatus('detecting');
       navigator.geolocation.getCurrentPosition(
@@ -109,6 +114,19 @@ export default function CreatePost() {
       }
     }).catch(() => {});
   }, []);
+
+  const categories = tenantConfig?.categories?.length
+    ? tenantConfig.categories.map((cat) => {
+        const fallback = CATEGORIES.find((item) => item.value === cat.code);
+        return {
+          value: cat.code,
+          label: cat.name,
+          icon: fallback?.icon || '',
+          department: cat.department,
+          minSeverity: cat.minSeverity,
+        };
+      })
+    : CATEGORIES;
 
   // Location search (Nominatim)
   const handleLocSearch = (val) => {
@@ -267,7 +285,7 @@ export default function CreatePost() {
           <div className="field">
             <label>Category *</label>
             <div className="cat-grid">
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <button key={c.value} type="button" className={`cat-chip ${category === c.value ? 'active' : ''}`}
                   onClick={() => setCategory(c.value)}>
                   <span>{c.icon}</span>

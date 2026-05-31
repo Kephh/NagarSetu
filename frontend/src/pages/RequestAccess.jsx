@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useToast } from '../context/ToastContext';
 import api from '../api';
 import { Building2, User, Phone, Mail, MapPin, FileText, Send, ArrowLeft } from 'lucide-react';
@@ -9,6 +9,7 @@ const RequestAccess = () => {
   const { success, error } = useToast();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [tenantConfig, setTenantConfig] = useState(null);
   
   const [formData, setFormData] = useState({
     orgName: '',
@@ -17,8 +18,18 @@ const RequestAccess = () => {
     phone: '+91',
     email: '',
     pincodes: '',
+    areaNames: '',
+    department: '',
+    authorityLevel: '1',
+    categoryScopes: '',
     description: ''
   });
+
+  useEffect(() => {
+    api.getTenantConfig()
+      .then(setTenantConfig)
+      .catch(() => setTenantConfig(null));
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -81,6 +92,35 @@ const RequestAccess = () => {
           <div className="form-group">
             <label><MapPin size={16} /> Operating Pincodes</label>
             <input type="text" name="pincodes" value={formData.pincodes} onChange={handleChange} placeholder="e.g. 400001, 400002" required />
+          </div>
+
+          <div className="form-group">
+            <label><MapPin size={16} /> Operating Areas</label>
+            <input type="text" name="areaNames" value={formData.areaNames} onChange={handleChange} placeholder="e.g. Ward 12, Kothrud" />
+          </div>
+
+          <div className="form-group">
+            <label>Department</label>
+            <select name="department" value={formData.department} onChange={handleChange}>
+              <option value="">Select department</option>
+              {(tenantConfig?.departments || []).map((department) => (
+                <option key={department.code} value={department.code}>{department.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label>Authority Level</label>
+            <select name="authorityLevel" value={formData.authorityLevel} onChange={handleChange}>
+              {(tenantConfig?.authorityLevels || []).map((level) => (
+                <option key={level.level} value={level.level}>{level.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group full">
+            <label>Category Scopes</label>
+            <input type="text" name="categoryScopes" value={formData.categoryScopes} onChange={handleChange} placeholder="e.g. infrastructure, environment, health_food" />
           </div>
         </div>
 

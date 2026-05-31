@@ -1,6 +1,13 @@
 import mongoose from 'mongoose';
+import { DEFAULT_TENANT_ID } from '../config/governance.js';
 
 const accessRequestSchema = new mongoose.Schema({
+  tenantId: {
+    type: String,
+    default: DEFAULT_TENANT_ID,
+    index: true,
+    trim: true,
+  },
   orgName: {
     type: String,
     required: true,
@@ -25,6 +32,16 @@ const accessRequestSchema = new mongoose.Schema({
     pincodes: [String],
     areaNames: [String],
   },
+  department: String,
+  authorityLevel: {
+    type: Number,
+    min: 0,
+    max: 5,
+    default: 0,
+  },
+  categoryScopes: [String],
+  departmentScopes: [String],
+  boundaryCodes: [String],
   description: String,
   status: {
     type: String,

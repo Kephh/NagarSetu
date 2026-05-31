@@ -9,6 +9,7 @@ import User from '../models/User.js';
 import Incident from '../models/Incident.js';
 import Group from '../models/Group.js';
 import AccessRequest from '../models/AccessRequest.js';
+import { DEFAULT_TENANT_ID } from '../config/governance.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '../.env') });
@@ -37,13 +38,16 @@ async function setupDb() {
     const sampleUsers = [
       {
         phone: '+919999999999',
+        tenantId: DEFAULT_TENANT_ID,
         name: 'NagarSetu Admin',
         role: 'admin',
+        authorityLevel: 5,
         password: 'adminPassword123',
         karma: { points: 1000, tier: 'civic_guardian' }
       },
       {
         phone: '+919876543210',
+        tenantId: DEFAULT_TENANT_ID,
         name: 'Ramesh Kumar',
         role: 'citizen',
         password: 'userPassword123',
@@ -51,26 +55,34 @@ async function setupDb() {
       },
       {
         phone: '+918888888888',
+        tenantId: DEFAULT_TENANT_ID,
         name: 'Green Earth NGO',
         role: 'ngo',
         password: 'ngoPassword123',
         karma: { points: 500, tier: 'ward_champion' },
         organization: {
           name: 'Green Earth Foundation',
-          department: 'environment',
-          skillTags: ['environment', 'disaster']
+          department: 'sanitation',
+          skillTags: ['environment', 'disaster'],
+          categoryScopes: ['environment', 'disaster'],
+          operatingArea: { pincodes: ['411005', '411038'], areaNames: ['Pune'] }
         }
       },
       {
         phone: '+917777777777',
+        tenantId: DEFAULT_TENANT_ID,
         name: 'Inspector Sharma',
         role: 'authority',
+        authorityLevel: 2,
         password: 'policePassword123',
         karma: { points: 300, tier: 'trusted' },
         organization: {
           name: 'City Police',
           department: 'police',
-          skillTags: ['crime_safety', 'women_safety']
+          authorityLevel: 2,
+          skillTags: ['crime_safety', 'women_safety'],
+          categoryScopes: ['crime_safety', 'women_safety', 'child_safety', 'disaster'],
+          operatingArea: { pincodes: ['411001', '411005', '411038', '411045'], areaNames: ['Pune'] }
         }
       }
     ];

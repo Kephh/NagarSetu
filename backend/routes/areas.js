@@ -4,6 +4,16 @@ import { AppError } from '../middleware/error.js';
 
 const router = express.Router();
 
+function tenantScope(req) {
+  return {
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
+
 // GET /api/areas/search?q=FC+Road
 router.get('/search', async (req, res, next) => {
   try {
@@ -12,6 +22,7 @@ router.get('/search', async (req, res, next) => {
 
     const incidents = await Incident.find({
       $text: { $search: q },
+      ...tenantScope(req),
       isHidden: false, isArchived: false,
       status: { $nin: ['closed', 'verified'] },
     }).sort({ feedScore: -1 }).limit(30)
@@ -34,7 +45,7 @@ router.get('/search', async (req, res, next) => {
 router.get('/:areaName', async (req, res, next) => {
   try {
     const areaName = decodeURIComponent(req.params.areaName);
-    const filter = { areaName: { $regex: areaName, $options: 'i' }, isHidden: false, isArchived: false };
+    const filter = { ...tenantScope(req), areaName: { $regex: areaName, $options: 'i' }, isHidden: false, isArchived: false };
 
     const [active, resolved, all] = await Promise.all([
       Incident.find({ ...filter, status: { $nin: ['resolved', 'verified', 'closed'] } })

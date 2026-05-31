@@ -8,6 +8,17 @@ import { calculateIncidentCredibility, queueContradictionTrainingSignal } from '
 
 const router = express.Router();
 
+function tenantScopedIdFilter(req, id) {
+  return {
+    _id: id,
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
+
 function calculateProximityVote(incident, lat, lng, isHereNow, userWeight) {
   let distanceKm = null;
   let proximityMultiplier = 1;
@@ -96,14 +107,14 @@ function updateVoteDocument(vote, type, voteMeta) {
 // GET /api/contradictions/:incidentId - get the contradicting incident.
 router.get('/:incidentId', async (req, res, next) => {
   try {
-    const incident = await Incident.findById(req.params.incidentId);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.incidentId));
     if (!incident) throw new AppError('Incident not found', 404);
 
     if (!incident.hasContradiction || !incident.contradictingIncident) {
       return res.json({ hasContradiction: false, alternative: null });
     }
 
-    const alternative = await Incident.findById(incident.contradictingIncident)
+    const alternative = await Incident.findOne(tenantScopedIdFilter(req, incident.contradictingIncident))
       .populate('poster', 'name karma.tier');
 
     res.json({
@@ -123,13 +134,13 @@ router.post('/:incidentId/vote', protect, async (req, res, next) => {
       throw new AppError('Side must be "this" or "other"', 400);
     }
 
-    const incident = await Incident.findById(req.params.incidentId);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, req.params.incidentId));
     if (!incident) throw new AppError('Incident not found', 404);
     if (!incident.hasContradiction || !incident.contradictingIncident) {
       throw new AppError('No contradiction on this incident', 400);
     }
 
-    const other = await Incident.findById(incident.contradictingIncident);
+    const other = await Incident.findOne(tenantScopedIdFilter(req, incident.contradictingIncident));
     if (!other) throw new AppError('Contradicting incident not found', 404);
     if (incident.poster.equals(req.user._id) || other.poster.equals(req.user._id)) {
       throw new AppError('Cannot vote on your own contradiction', 400);

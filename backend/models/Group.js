@@ -1,12 +1,18 @@
 import mongoose from 'mongoose';
+import { DEFAULT_TENANT_ID } from '../config/governance.js';
 
 const groupSchema = new mongoose.Schema({
+  tenantId: {
+    type: String,
+    default: DEFAULT_TENANT_ID,
+    index: true,
+    trim: true,
+  },
   name: {
     type: String,
     required: true,
     trim: true,
     maxlength: 120,
-    unique: true,
   },
   description: {
     type: String,
@@ -14,14 +20,25 @@ const groupSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['ngo', 'authority'],
+    enum: ['community', 'ngo', 'authority'],
     required: true,
   },
   department: {
     type: String,
-    enum: ['roads', 'health', 'police', 'child_welfare', 'environment', 'anti_corruption', 'fire', 'women_welfare', 'general'],
+    enum: ['roads', 'sanitation', 'health', 'police', 'child_welfare',
+      'disaster_management', 'consumer_affairs', 'environment',
+      'anti_corruption', 'fire', 'women_welfare', 'general'],
     required: function() { return this.type === 'authority'; }
   },
+  authorityLevel: {
+    type: Number,
+    min: 0,
+    max: 5,
+    default: 0,
+  },
+  categoryScopes: [String],
+  departmentScopes: [String],
+  boundaryCodes: [String],
   operatingArea: {
     pincodes: [{ type: String, match: /^\d{6}$/ }],
     areaNames: [String],
@@ -49,6 +66,9 @@ const groupSchema = new mongoose.Schema({
 });
 
 groupSchema.index({ name: 'text' });
+groupSchema.index({ tenantId: 1, name: 1 }, { unique: true });
 groupSchema.index({ 'operatingArea.pincodes': 1 });
+groupSchema.index({ tenantId: 1, type: 1, department: 1 });
+groupSchema.index({ tenantId: 1, boundaryCodes: 1 });
 
 export default mongoose.model('Group', groupSchema);

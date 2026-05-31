@@ -8,6 +8,17 @@ import { calculateIncidentCredibility, queueContradictionTrainingSignal } from '
 
 const router = express.Router();
 
+function tenantScopedIdFilter(req, id) {
+  return {
+    _id: id,
+    $or: [
+      { tenantId: req.tenantId },
+      { tenantId: { $exists: false } },
+      { tenantId: null },
+    ],
+  };
+}
+
 // POST /api/votes
 router.post('/', protect, async (req, res, next) => {
   try {
@@ -15,7 +26,7 @@ router.post('/', protect, async (req, res, next) => {
     if (!incidentId || !['confirm', 'dispute'].includes(type)) throw new AppError('Invalid vote data', 400);
     const hereNowRequested = isHereNow === true || isHereNow === 'true';
 
-    const incident = await Incident.findById(incidentId);
+    const incident = await Incident.findOne(tenantScopedIdFilter(req, incidentId));
     if (!incident) throw new AppError('Incident not found', 404);
     if (incident.poster.equals(req.user._id)) throw new AppError('Cannot vote on your own incident', 400);
 

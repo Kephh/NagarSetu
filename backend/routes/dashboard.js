@@ -1,18 +1,14 @@
 import express from 'express';
 import Incident from '../models/Incident.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { buildIncidentScopeFilter } from '../services/routingService.js';
 
 const router = express.Router();
 
 // GET /api/dashboard/stats — Dashboard statistics
 router.get('/stats', protect, authorize('ngo', 'authority', 'admin'), async (req, res, next) => {
   try {
-    const filter = { isHidden: false, isArchived: false };
-
-    // Scope to department or area
-    if (req.user.role === 'ngo' && req.user.organization?.operatingArea?.pincodes?.length) {
-      filter.pincode = { $in: req.user.organization.operatingArea.pincodes };
-    }
+    const filter = buildIncidentScopeFilter(req.user, req, { activeOnly: false });
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 

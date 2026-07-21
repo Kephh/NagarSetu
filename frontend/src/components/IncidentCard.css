@@ -1,8 +1,8 @@
-.incident-card { cursor: pointer; display: flex; flex-direction: column; gap: 0.55rem; height: 520px; max-height: 520px; }
+.incident-card { cursor: pointer; display: flex; flex-direction: column; gap: 0.55rem; min-height: 520px; height: 100%; }
 
 /* On single-column mobile layout, cards don't need fixed equal heights */
 @media (max-width: 639px) {
-  .incident-card { height: auto; max-height: none; }
+  .incident-card { height: auto; min-height: auto; }
 }
 
 

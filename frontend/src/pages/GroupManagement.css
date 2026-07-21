@@ -209,7 +209,15 @@
 }
 
 @media (max-width: 768px) {
+  .group-mgmt-container {
+    padding: 72px 1rem 1rem; /* top clears 56px mobile header */
+  }
+  .page-header h1 { font-size: 1.35rem; }
+  .page-header { flex-wrap: wrap; gap: 0.6rem; }
+  .btn-create-toggle { width: 100%; justify-content: center; }
   .create-group-form { grid-template-columns: 1fr; }
   .group-card { grid-template-columns: 1fr; }
   .btn-switch { width: 100%; justify-content: center; }
+  /* Meta row: allow wrapping so it doesn't overflow on narrow screens */
+  .group-meta { gap: 0.75rem; flex-wrap: wrap; }
 }

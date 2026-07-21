@@ -6,6 +6,19 @@
   padding: 1rem;
 }
 
+@media (max-width: 767px) {
+  .admin-login-container {
+    align-items: flex-start;
+    padding-top: 72px; /* clear mobile header */
+    min-height: 100vh;
+  }
+
+  .admin-login-card {
+    padding: 1.75rem 1.25rem;
+  }
+}
+
+
 .admin-login-card {
   max-width: 400px;
   width: 100%;

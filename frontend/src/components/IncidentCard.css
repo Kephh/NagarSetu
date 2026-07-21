@@ -1,5 +1,11 @@
 .incident-card { cursor: pointer; display: flex; flex-direction: column; gap: 0.55rem; height: 520px; max-height: 520px; }
 
+/* On single-column mobile layout, cards don't need fixed equal heights */
+@media (max-width: 639px) {
+  .incident-card { height: auto; max-height: none; }
+}
+
+
 .ic-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
 .ic-meta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .ic-category { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }

@@ -6,17 +6,23 @@
 
 @media (max-width: 767px) {
   .map-page {
-    min-height: calc(100vh - 60px);
-    margin-bottom: -70px;
-    padding-bottom: 70px;
+    padding-top: 56px; /* clear mobile top header */
+    /* Ensure map fills the usable screen between header (56px) and bottom nav (72px) */
+    min-height: 100vh;
   }
 
+  /* Leaflet MUST have an explicit pixel height — flex-grow alone isn't enough */
+  .map-container {
+    height: calc(100vh - 56px - 72px);
+    min-height: 300px;
+  }
+
+  /* Keep footer hidden on map — it would push the map up */
   .map-page .app-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 700;
+    display: none;
   }
 }
+
 .map-count {
   position: absolute; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
   background: var(--bg-card); border: 1.5px solid var(--border);
@@ -24,6 +30,14 @@
   font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
   z-index: 500; box-shadow: var(--shadow-md);
 }
+
+@media (max-width: 767px) {
+  /* Lift badge above the 72px bottom nav */
+  .map-count {
+    bottom: calc(72px + 0.75rem);
+  }
+}
+
 .map-popup { cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; min-width: 170px; }
 .mp-cat { font-size: 0.7rem; color: var(--text-secondary); }
 .mp-title { font-size: 0.85rem; color: var(--text); }

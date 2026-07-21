@@ -75,15 +75,28 @@
 
 @media (max-width: 768px) {
   .worklist-page {
-    padding: 1rem;
+    padding: 72px 1rem 1rem; /* top clears 56px mobile header */
   }
   
   .worklist-tabs {
     flex-wrap: wrap;
+    gap: 0.4rem;
   }
   
   .tab-btn {
     flex: 1;
     justify-content: center;
+    font-size: 0.88rem;
+    padding: 0.45rem 0.6rem;
   }
+
+  .worklist-subtabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 4px;
+  }
+  .worklist-subtabs::-webkit-scrollbar { display: none; }
+  .subtab-btn { white-space: nowrap; flex-shrink: 0; }
 }

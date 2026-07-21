@@ -2,6 +2,17 @@
   padding-bottom: 2rem;
 }
 
+@media (max-width: 767px) {
+  .access-admin-page {
+    padding-top: 72px; /* clear mobile header */
+  }
+  .access-admin-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+}
+
 .access-admin-header {
   display: flex;
   justify-content: space-between;

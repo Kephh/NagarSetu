@@ -1,6 +1,11 @@
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import './Footer.css';
 
 export default function Footer() {
+  const { user } = useAuth();
+  const isOfficial = user && (user.role === 'ngo' || user.role === 'authority' || user.role === 'admin');
+
   return (
     <footer className="app-footer">
       <div className="footer-content">
@@ -11,17 +16,24 @@ export default function Footer() {
         <div className="footer-section">
           <h4>Quick Links</h4>
           <ul>
-            <li><a href="/">Home</a></li>
-            <li><a href="/dashboard">Dashboard</a></li>
-            <li><a href="/profile">My Profile</a></li>
+            <li><Link to="/">Home</Link></li>
+            <li><Link to="/map">Map View</Link></li>
+            <li><Link to="/about">About</Link></li>
+            {user ? (
+              <li><Link to="/profile">My Profile</Link></li>
+            ) : (
+              <li><Link to="/login">Log In</Link></li>
+            )}
+            {isOfficial && (
+              <li><Link to="/dashboard">Dashboard</Link></li>
+            )}
           </ul>
         </div>
         <div className="footer-section">
           <h4>Support</h4>
           <ul>
-            <li><a href="#">Contact Us</a></li>
-            <li><a href="#">FAQ</a></li>
-            <li><a href="#">Report Issue</a></li>
+            <li><Link to="/request-access">Request Access</Link></li>
+            <li><Link to="/about">How It Works</Link></li>
           </ul>
         </div>
       </div>
@@ -31,3 +43,4 @@ export default function Footer() {
     </footer>
   );
 }
+

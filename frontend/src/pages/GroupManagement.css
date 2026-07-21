@@ -16,13 +16,13 @@
   align-items: center;
   gap: 0.8rem;
   font-size: 1.8rem;
-  color: var(--text-primary);
+  color: var(--text);
 }
 
 .btn-create-toggle {
-  background: var(--surface);
-  border: 1px solid var(--primary);
-  color: var(--primary);
+  background: var(--bg-card);
+  border: 1px solid var(--accent);
+  color: var(--accent);
   padding: 0.6rem 1.2rem;
   border-radius: 12px;
   font-weight: 600;
@@ -34,13 +34,13 @@
 }
 
 .btn-create-toggle:hover {
-  background: var(--primary);
-  color: white;
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 1.5rem;
   box-shadow: var(--shadow-sm);
@@ -75,9 +75,9 @@
 .input-group select {
   padding: 0.8rem;
   border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-light);
-  color: var(--text-primary);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
 }
 
 .create-group-form .btn-primary {
@@ -100,9 +100,9 @@
 }
 
 .group-card.active {
-  border-color: var(--primary);
-  background: rgba(var(--primary-rgb), 0.03);
-  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.1);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .group-main {
@@ -122,6 +122,9 @@
 .tag.ngo { background: #e0f2fe; color: #0369a1; }
 .tag.authority { background: #fef3c7; color: #92400e; }
 
+[data-theme="dark"] .tag.ngo { background: rgba(14, 165, 233, 0.15); color: #7dd3fc; }
+[data-theme="dark"] .tag.authority { background: rgba(245, 158, 11, 0.15); color: #fde68a; }
+
 .group-meta {
   display: flex;
   gap: 1.5rem;
@@ -131,7 +134,7 @@
 }
 
 .admin-badge {
-  color: var(--success);
+  color: var(--severity-low);
   display: flex;
   align-items: center;
   gap: 0.3rem;
@@ -139,8 +142,8 @@
 
 .btn-switch {
   align-self: center;
-  background: var(--surface-light);
-  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
   padding: 0.8rem 1.2rem;
   border-radius: 12px;
   font-weight: 600;
@@ -152,9 +155,9 @@
 }
 
 .btn-switch:hover {
-  background: var(--primary);
-  color: white;
-  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
 }
 
 .btn-switch.back {
@@ -167,7 +170,7 @@
   grid-column: 1 / -1;
   margin-top: 1rem;
   padding-top: 1.5rem;
-  border-top: 1px dashed var(--border-color);
+  border-top: 1px dashed var(--border);
 }
 
 .admin-zone h4 {
@@ -181,7 +184,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.6rem 0;
-  border-bottom: 1px solid var(--surface-light);
+  border-bottom: 1px solid var(--bg-elevated);
 }
 
 .mini-member-item select {

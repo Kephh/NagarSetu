@@ -51,7 +51,7 @@ router.post('/', protect, postLimiter,
       if (data.isAnonymous) {
         // Generate a persistent cryptographic pseudonym for this user in this area
         const hash = crypto.createHash('sha256')
-          .update(req.user._id.toString() + areaName + (process.env.JWT_SECRET || 'nagarsetu_salt'))
+          .update(req.user._id.toString() + areaName + (process.env.JWT_SECRET || 'nagarsathi_salt'))
           .digest('hex');
         data.anonymousId = `Anon-${hash.substring(0, 6)}`;
       }

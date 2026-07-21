@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import AccessRequest from '../models/AccessRequest.js';
 import { AppError } from '../middleware/error.js';
-import { protect } from '../middleware/auth.js';
+import { protect, authorize } from '../middleware/auth.js';
 import { validatePhone } from '../middleware/validate.js';
 
 const router = express.Router();
@@ -17,16 +17,32 @@ function generateOTP() {
 
 // Generate JWT access token
 function generateAccessToken(userId) {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
+  return jwt.sign({ id: String(userId) }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '15m',
   });
 }
 
 // Generate refresh token
 function generateRefreshToken(userId) {
-  return jwt.sign({ id: userId, type: 'refresh' }, process.env.JWT_REFRESH_SECRET, {
+  return jwt.sign({ id: String(userId), type: 'refresh' }, process.env.JWT_REFRESH_SECRET, {
     expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   });
+}
+
+function normalizePhone(phone) {
+  if (!phone || typeof phone !== 'string') return null;
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  if (!/^\+91[6-9]\d{9}$/.test(cleaned)) return null;
+  return cleaned;
+}
+
+function parsePincodes(pincodes) {
+  const raw = Array.isArray(pincodes) ? pincodes : String(pincodes || '').split(',');
+  const normalized = raw
+    .map((p) => String(p || '').trim())
+    .filter(Boolean)
+    .filter((p) => /^\d{6}$/.test(p));
+  return Array.from(new Set(normalized));
 }
 
 // ─── POST /api/auth/send-otp ──────────────────────────────────────────────────
@@ -123,8 +139,9 @@ router.post('/verify-otp', validatePhone, async (req, res, next) => {
     user.otp = { code: null, expiresAt: null, attempts: 0, lastSent: null };
     
     // Generate tokens
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    const userId = String(user._id);
+    const accessToken = generateAccessToken(userId);
+    const refreshToken = generateRefreshToken(userId);
 
     // Store refresh token (keep max 5 sessions)
     if (!user.refreshTokens) user.refreshTokens = [];
@@ -175,8 +192,9 @@ router.post('/admin-login', async (req, res, next) => {
       throw new AppError('Invalid credentials or not an admin', 401);
     }
 
-    const accessToken = generateAccessToken(user._id);
-    const refreshToken = generateRefreshToken(user._id);
+    const userId = String(user._id);
+    const accessToken = generateAccessToken(userId);
+    const refreshToken = generateRefreshToken(userId);
 
     // Limit sessions to 5
     if (!user.refreshTokens) user.refreshTokens = [];
@@ -206,15 +224,214 @@ router.post('/admin-login', async (req, res, next) => {
 router.post('/request-access', async (req, res, next) => {
   try {
     const { orgName, type, contactName, phone, email, pincodes, description } = req.body;
-    
+
+    if (!orgName || typeof orgName !== 'string' || orgName.trim().length < 2) {
+      throw new AppError('Organization name is required', 400);
+    }
+    if (!contactName || typeof contactName !== 'string' || contactName.trim().length < 2) {
+      throw new AppError('Contact name is required', 400);
+    }
+    if (!['ngo', 'authority'].includes(type)) {
+      throw new AppError('Invalid organization type', 400);
+    }
+
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) {
+      throw new AppError('Invalid Indian phone number. Use format: +91XXXXXXXXXX', 400);
+    }
+
+    const parsedPincodes = parsePincodes(pincodes);
+    if (parsedPincodes.length === 0) {
+      throw new AppError('At least one valid 6-digit pincode is required', 400);
+    }
+
+    const recentPending = await AccessRequest.findOne({
+      phone: normalizedPhone,
+      type,
+      status: 'pending',
+    }).sort({ createdAt: -1 });
+
+    if (recentPending) {
+      return res.status(200).json({
+        message: 'A pending request already exists for this phone and organization type.',
+        requestId: recentPending._id,
+        status: recentPending.status,
+      });
+    }
+
     const request = await AccessRequest.create({
-      orgName, type, contactName, phone, email,
-      operatingArea: { pincodes: pincodes?.split(',').map(p => p.trim()) || [] },
-      description
+      orgName: orgName.trim(),
+      type,
+      contactName: contactName.trim(),
+      phone: normalizedPhone,
+      email: typeof email === 'string' ? email.trim().toLowerCase() : '',
+      operatingArea: { pincodes: parsedPincodes },
+      description: typeof description === 'string' ? description.trim() : '',
     });
 
     res.status(201).json({ message: 'Request submitted successfully. Admin will contact you.', requestId: request._id });
   } catch (error) { next(error); }
+});
+
+// ─── GET /api/auth/request-access/status ─────────────────────────────────────
+router.get('/request-access/status', async (req, res, next) => {
+  try {
+    const { requestId, phone } = req.query;
+    if (!requestId && !phone) {
+      throw new AppError('Provide requestId or phone', 400);
+    }
+
+    const query = {};
+    if (requestId) query._id = requestId;
+    if (phone) {
+      const normalizedPhone = normalizePhone(String(phone));
+      if (!normalizedPhone) {
+        throw new AppError('Invalid Indian phone number. Use format: +91XXXXXXXXXX', 400);
+      }
+      query.phone = normalizedPhone;
+    }
+
+    const request = await AccessRequest.findOne(query)
+      .sort({ createdAt: -1 })
+      .select('orgName type contactName phone status adminNote createdAt updatedAt reviewedAt');
+
+    if (!request) {
+      throw new AppError('No access request found for the given details', 404);
+    }
+
+    res.json({ request });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ─── GET /api/auth/access-requests (admin) ───────────────────────────────────
+router.get('/access-requests', protect, authorize('admin'), async (req, res, next) => {
+  try {
+    const { status = 'pending', page = 1, limit = 20, q = '' } = req.query;
+    const p = Math.max(1, parseInt(page, 10));
+    const l = Math.min(100, Math.max(1, parseInt(limit, 10)));
+
+    const filter = {};
+    if (status && ['pending', 'approved', 'rejected'].includes(status)) {
+      filter.status = status;
+    }
+    if (q && String(q).trim()) {
+      const s = String(q).trim();
+      filter.$or = [
+        { orgName: { $regex: s, $options: 'i' } },
+        { contactName: { $regex: s, $options: 'i' } },
+        { phone: { $regex: s, $options: 'i' } },
+      ];
+    }
+
+    const [requests, total] = await Promise.all([
+      AccessRequest.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((p - 1) * l)
+        .limit(l)
+        .populate('reviewedBy', 'name phone role')
+        .populate('provisionedUser', 'name phone role organization'),
+      AccessRequest.countDocuments(filter),
+    ]);
+
+    res.json({
+      requests,
+      pagination: {
+        page: p,
+        limit: l,
+        total,
+        pages: Math.ceil(total / l),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ─── POST /api/auth/access-requests/:id/approve (admin) ─────────────────────
+router.post('/access-requests/:id/approve', protect, authorize('admin'), async (req, res, next) => {
+  try {
+    const request = await AccessRequest.findById(req.params.id);
+    if (!request) throw new AppError('Access request not found', 404);
+    if (request.status !== 'pending') throw new AppError('Only pending requests can be approved', 400);
+
+    const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+
+    let user = await User.findOne({ phone: request.phone }).select('+passwordHash');
+    if (!user) {
+      user = new User({ phone: request.phone });
+    }
+
+    const department = request.type === 'authority'
+      ? (req.body.department || user.organization?.department || 'general')
+      : null;
+
+    user.name = request.contactName;
+    user.role = request.type;
+    user.passwordHash = passwordHash;
+    user.isVerified = true;
+    user.organization = {
+      ...(user.organization || {}),
+      name: request.orgName,
+      department,
+      operatingArea: {
+        pincodes: request.operatingArea?.pincodes || [],
+        areaNames: request.operatingArea?.areaNames || [],
+      },
+      skillTags: Array.isArray(req.body.skillTags) ? req.body.skillTags : (user.organization?.skillTags || []),
+    };
+
+    await user.save();
+
+    request.status = 'approved';
+    request.adminNote = typeof req.body.adminNote === 'string' ? req.body.adminNote.trim() : request.adminNote;
+    request.reviewedBy = req.user._id;
+    request.reviewedAt = new Date();
+    request.provisionedUser = user._id;
+    await request.save();
+
+    res.json({
+      message: 'Access request approved and official account provisioned. User can sign in with OTP on the regular login screen.',
+      requestId: request._id,
+      user: {
+        id: user._id,
+        phone: user.phone,
+        role: user.role,
+        name: user.name,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ─── POST /api/auth/access-requests/:id/reject (admin) ──────────────────────
+router.post('/access-requests/:id/reject', protect, authorize('admin'), async (req, res, next) => {
+  try {
+    const request = await AccessRequest.findById(req.params.id);
+    if (!request) throw new AppError('Access request not found', 404);
+    if (request.status !== 'pending') throw new AppError('Only pending requests can be rejected', 400);
+
+    const adminNote = typeof req.body.adminNote === 'string' ? req.body.adminNote.trim() : '';
+    if (!adminNote) {
+      throw new AppError('Rejection note is required', 400);
+    }
+
+    request.status = 'rejected';
+    request.adminNote = adminNote;
+    request.reviewedBy = req.user._id;
+    request.reviewedAt = new Date();
+    await request.save();
+
+    res.json({
+      message: 'Access request rejected.',
+      requestId: request._id,
+      status: request.status,
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // ─── POST /api/auth/refresh ───────────────────────────────────────────────────

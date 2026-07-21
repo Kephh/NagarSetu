@@ -25,10 +25,10 @@
   z-index: 500; box-shadow: var(--shadow-md);
 }
 .map-popup { cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; min-width: 170px; }
-.mp-cat { font-size: 0.7rem; color: #777; }
-.mp-title { font-size: 0.85rem; color: #222; }
-.mp-meta { font-size: 0.7rem; color: #999; }
-.mp-votes { font-size: 0.7rem; color: #666; }
+.mp-cat { font-size: 0.7rem; color: var(--text-secondary); }
+.mp-title { font-size: 0.85rem; color: var(--text); }
+.mp-meta { font-size: 0.7rem; color: var(--text-muted); }
+.mp-votes { font-size: 0.7rem; color: var(--text-secondary); }
 
 .custom-pin { background: none !important; border: none !important; }
 .leaflet-popup-content-wrapper { border-radius: 10px; box-shadow: var(--shadow-md); }

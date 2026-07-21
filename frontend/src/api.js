@@ -2,7 +2,7 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 export const UPLOAD_URL = import.meta.env.VITE_UPLOAD_URL || 'http://localhost:5000';
 
 function getToken() {
-  return localStorage.getItem('nagarsetu_token');
+  return localStorage.getItem('nagarsathi_token');
 }
 
 async function request(endpoint, options = {}) {
@@ -30,11 +30,11 @@ async function request(endpoint, options = {}) {
 async function refreshToken() {
   try {
     const res = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' } });
-    if (!res.ok) { localStorage.removeItem('nagarsetu_token'); return false; }
+    if (!res.ok) { localStorage.removeItem('nagarsathi_token'); return false; }
     const data = await res.json();
-    localStorage.setItem('nagarsetu_token', data.accessToken);
+    localStorage.setItem('nagarsathi_token', data.accessToken);
     return true;
-  } catch { localStorage.removeItem('nagarsetu_token'); return false; }
+  } catch { localStorage.removeItem('nagarsathi_token'); return false; }
 }
 
 export const api = {
@@ -45,6 +45,23 @@ export const api = {
   updateProfile: (data) => request('/auth/profile', { method: 'PUT', body: JSON.stringify(data) }),
   adminLogin: (data) => request('/auth/admin-login', { method: 'POST', body: JSON.stringify(data) }),
   requestAccess: (data) => request('/auth/request-access', { method: 'POST', body: JSON.stringify(data) }),
+  lookupAccessRequestStatus: ({ requestId, phone }) => {
+    const params = new URLSearchParams();
+    if (requestId) params.set('requestId', requestId);
+    if (phone) params.set('phone', phone);
+    return request(`/auth/request-access/status?${params.toString()}`);
+  },
+  getAccessRequests: ({ status = 'pending', page = 1, limit = 25, q = '' } = {}) => {
+    const params = new URLSearchParams({ status, page: String(page), limit: String(limit) });
+    if (q) params.set('q', q);
+    return request(`/auth/access-requests?${params.toString()}`);
+  },
+  approveAccessRequest: (id, data = {}) => request(`/auth/access-requests/${id}/approve`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
+  rejectAccessRequest: (id, data = {}) => request(`/auth/access-requests/${id}/reject`, {
+    method: 'POST', body: JSON.stringify(data),
+  }),
   logout: () => request('/auth/logout', { method: 'POST' }),
 
   // Incidents
@@ -148,8 +165,8 @@ export const api = {
   getDashboardStats: () => request('/dashboard/stats'),
 };
 
-export function setToken(token) { localStorage.setItem('nagarsetu_token', token); }
-export function clearToken() { localStorage.removeItem('nagarsetu_token'); localStorage.removeItem('nagarsetu_user'); }
-export function getUser() { try { return JSON.parse(localStorage.getItem('nagarsetu_user')); } catch { return null; } }
-export function setUser(user) { localStorage.setItem('nagarsetu_user', JSON.stringify(user)); }
+export function setToken(token) { localStorage.setItem('nagarsathi_token', token); }
+export function clearToken() { localStorage.removeItem('nagarsathi_token'); localStorage.removeItem('nagarsathi_user'); }
+export function getUser() { try { return JSON.parse(localStorage.getItem('nagarsathi_user')); } catch { return null; } }
+export function setUser(user) { localStorage.setItem('nagarsathi_user', JSON.stringify(user)); }
 export default api;

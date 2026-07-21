@@ -76,7 +76,7 @@ export default function Navbar() {
       <aside className="sidebar">
         <Link to="/" className="brand">
           <span className="brand-mark">नS</span>
-          <span className="brand-name">NagarSetu</span>
+          <span className="brand-name">nagarsathi</span>
         </Link>
 
         <nav className="sb-nav">
@@ -110,6 +110,12 @@ export default function Navbar() {
               <span>Dashboard</span>
             </Link>
           )}
+          {isLoggedIn && user?.role === 'admin' && (
+            <Link to="/admin/access-requests" className={`sb-link ${isActive('/admin/access-requests') ? 'active' : ''}`}>
+              <Shield size={20} />
+              <span>Access Requests</span>
+            </Link>
+          )}
           {user?.activeGroupId && (
             <div className="active-context-indicator">
               <Shield size={14} /> Official Mode: {user.role?.toUpperCase()}
@@ -120,7 +126,7 @@ export default function Navbar() {
         <div className="sb-bottom">
           <div className="sb-top-actions">
             <SearchComponent />
-            <Link to="/about" className="sb-icon-btn" aria-label="About NagarSetu" title="About NagarSetu">
+            <Link to="/about" className="sb-icon-btn" aria-label="About nagarsathi" title="About nagarsathi">
               <Info size={18} />
             </Link>
           </div>
@@ -161,11 +167,11 @@ export default function Navbar() {
       <header className="mobile-header">
         <Link to="/" className="brand">
           <span className="brand-mark">नS</span>
-          <span className="brand-name">NagarSetu</span>
+          <span className="brand-name">nagarsathi</span>
         </Link>
         <div className="mh-actions">
           <SearchComponent mobile />
-          <Link to="/about" className="icon-btn" aria-label="About NagarSetu" title="About NagarSetu">
+          <Link to="/about" className="icon-btn" aria-label="About nagarsathi" title="About nagarsathi">
             <Info size={18} />
           </Link>
           <button className="icon-btn" onClick={toggleTheme} aria-label="Toggle theme">
@@ -195,10 +201,6 @@ export default function Navbar() {
               <Users size={24} />
               <span>Groups</span>
             </NavLink>
-            <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-              <User size={24} />
-              <span>Profile</span>
-            </NavLink>
           </>
         )}
         
@@ -219,6 +221,13 @@ export default function Navbar() {
           <Link to="/dashboard" className={`mb-link ${isActive('/dashboard') ? 'active' : ''}`}>
             <LayoutDashboard size={22} />
             <span>Dashboard</span>
+          </Link>
+        )}
+
+        {isLoggedIn && user?.role === 'admin' && (
+          <Link to="/admin/access-requests" className={`mb-link ${isActive('/admin/access-requests') ? 'active' : ''}`}>
+            <Shield size={22} />
+            <span>Access</span>
           </Link>
         )}
 

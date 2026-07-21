@@ -62,7 +62,7 @@ export default function Login() {
           <div className="login-logo">
             <MapPin size={28} />
           </div>
-          <h1>NagarSetu</h1>
+          <h1>nagarsathi</h1>
           <p>Your civic voice, amplified</p>
         </div>
 

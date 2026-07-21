@@ -1,0 +1,73 @@
+.access-admin-page {
+  padding-bottom: 2rem;
+}
+
+.access-admin-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.access-admin-filters {
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.access-admin-filters .row {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.access-admin-filters .row:last-child {
+  grid-template-columns: 1fr 2fr;
+  margin-bottom: 0;
+}
+
+.access-request-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.access-request-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.ari-main h3 {
+  margin: 0 0 0.35rem;
+}
+
+.ari-main p {
+  margin: 0.2rem 0;
+}
+
+.ari-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 140px;
+}
+
+.admin-note {
+  font-style: italic;
+}
+
+@media (max-width: 900px) {
+  .access-admin-filters .row,
+  .access-admin-filters .row:last-child {
+    grid-template-columns: 1fr;
+  }
+
+  .access-request-item {
+    flex-direction: column;
+  }
+
+  .ari-actions {
+    flex-direction: row;
+  }
+}

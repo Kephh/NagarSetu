@@ -6,8 +6,8 @@
 
 /* Hero Section */
 .about-hero {
-  background: linear-gradient(135deg, #C17A42 0%, #A56840 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: var(--accent-text);
   padding: 2rem;
   position: relative;
   overflow: hidden;
@@ -28,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: white;
+  color: var(--accent-text);
   text-decoration: none;
   font-size: 0.9rem;
   margin-bottom: 2rem;
@@ -83,14 +83,14 @@
 .about-section h2 {
   font-size: 2rem;
   margin-bottom: 1.5rem;
-  color: #333;
+  color: var(--text);
   font-weight: 700;
 }
 
 .about-section > p {
   font-size: 1.1rem;
   line-height: 1.8;
-  color: #555;
+  color: var(--text-secondary);
   margin-bottom: 1rem;
 }
 
@@ -103,12 +103,12 @@
 }
 
 .inspiration-card {
-  background: #f8f9fa;
+  background: var(--bg-card);
   padding: 1.5rem;
   border-radius: 12px;
   text-align: center;
   transition: transform 0.3s, box-shadow 0.3s;
-  border: 1px solid #e9ecef;
+  border: 1px solid var(--border);
 }
 
 .inspiration-card:hover {
@@ -117,18 +117,18 @@
 }
 
 .inspiration-card .icon {
-  color: #C17A42;
+  color: var(--accent);
   margin-bottom: 1rem;
 }
 
 .inspiration-card h3 {
   font-size: 1.1rem;
   margin-bottom: 0.5rem;
-  color: #333;
+  color: var(--text);
 }
 
 .inspiration-card p {
-  color: #666;
+  color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.5;
 }
@@ -144,9 +144,9 @@
   display: flex;
   gap: 1.5rem;
   padding: 1.5rem;
-  background: #f8f9fa;
+  background: var(--bg-card);
   border-radius: 12px;
-  border-left: 4px solid #C17A42;
+  border-left: 4px solid var(--accent);
   transition: box-shadow 0.3s;
 }
 
@@ -155,8 +155,8 @@
 }
 
 .obj-number {
-  background: #C17A42;
-  color: white;
+  background: var(--accent);
+  color: var(--accent-text);
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -170,12 +170,12 @@
 
 .obj-content h3 {
   margin: 0 0 0.5rem 0;
-  color: #333;
+  color: var(--text);
 }
 
 .obj-content p {
   margin: 0;
-  color: #666;
+  color: var(--text-secondary);
   font-size: 0.95rem;
 }
 
@@ -188,10 +188,10 @@
 }
 
 .feature-card {
-  background: white;
+  background: var(--bg-card);
   padding: 1.5rem;
   border-radius: 12px;
-  border: 1px solid #e9ecef;
+  border: 1px solid var(--border);
   transition: transform 0.3s, box-shadow 0.3s;
 }
 
@@ -203,11 +203,11 @@
 .feature-card h3 {
   font-size: 1.1rem;
   margin-bottom: 0.5rem;
-  color: #333;
+  color: var(--text);
 }
 
 .feature-card p {
-  color: #666;
+  color: var(--text-secondary);
   font-size: 0.95rem;
   margin: 0;
 }
@@ -223,7 +223,7 @@
 }
 
 .step {
-  background: #f8f9fa;
+  background: var(--bg-card);
   padding: 1.5rem;
   border-radius: 12px;
   text-align: center;
@@ -233,8 +233,8 @@
 }
 
 .step-number {
-  background: #C17A42;
-  color: white;
+  background: var(--accent);
+  color: var(--accent-text);
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -249,11 +249,11 @@
 .step h3 {
   font-size: 0.95rem;
   margin-bottom: 0.5rem;
-  color: #333;
+  color: var(--text);
 }
 
 .step p {
-  color: #666;
+  color: var(--text-secondary);
   font-size: 0.85rem;
   margin: 0;
   line-height: 1.4;
@@ -261,7 +261,7 @@
 
 .step-arrow {
   font-size: 1.5rem;
-  color: #C17A42;
+  color: var(--accent);
   font-weight: bold;
   display: none;
 }
@@ -282,19 +282,19 @@
 
 .matter-point {
   padding: 1.5rem;
-  background: linear-gradient(135deg, rgba(193, 122, 66, 0.1) 0%, rgba(165, 104, 64, 0.1) 100%);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, color-mix(in srgb, var(--accent-soft) 60%, transparent) 100%);
   border-radius: 12px;
-  border-left: 4px solid #C17A42;
+  border-left: 4px solid var(--accent);
 }
 
 .matter-point h3 {
   font-size: 1.1rem;
   margin-bottom: 0.5rem;
-  color: #333;
+  color: var(--text);
 }
 
 .matter-point p {
-  color: #666;
+  color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.6;
 }
@@ -302,20 +302,20 @@
 /* CTA Section */
 .about-cta {
   text-align: center;
-  background: linear-gradient(135deg, #C17A42 0%, #A56840 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: var(--accent-text);
   padding: 2.5rem;
   border-radius: 16px;
   margin-top: 2rem;
 }
 
 .about-cta h2 {
-  color: white;
+  color: var(--accent-text);
   margin-bottom: 0.5rem;
 }
 
 .about-cta p {
-  color: rgba(255, 255, 255, 0.95);
+  color: color-mix(in srgb, var(--accent-text) 95%, transparent);
   font-size: 1.1rem;
   margin-bottom: 1.5rem;
 }

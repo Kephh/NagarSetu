@@ -5,7 +5,7 @@ export default function Footer() {
     <footer className="app-footer">
       <div className="footer-content">
         <div className="footer-section">
-          <h4>About NagarSetu</h4>
+          <h4>About nagarsathi</h4>
           <p>A civic engagement platform connecting citizens with authorities to resolve civic issues efficiently.</p>
         </div>
         <div className="footer-section">
@@ -26,7 +26,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <p>&copy; 2026 NagarSetu. All rights reserved.</p>
+        <p>&copy; 2026 nagarsathi. All rights reserved.</p>
       </div>
     </footer>
   );

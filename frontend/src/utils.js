@@ -61,6 +61,6 @@ export function timeAgo(date) {
 export function shareToWhatsApp(incident) {
   const sev = SEVERITY_LABELS[incident.effectiveSeverity || incident.severity] || '';
   const cat = getCategoryLabel(incident.category);
-  const text = `🚨 ${sev} ${cat} Alert\n📍 ${incident.areaName}\n\n${incident.title}\n\n✅ ${incident.confirmCount || 0} confirms | ❌ ${incident.disputeCount || 0} disputes\n\nView on NagarSetu: ${window.location.origin}/incident/${incident._id}`;
+  const text = `🚨 ${sev} ${cat} Alert\n📍 ${incident.areaName}\n\n${incident.title}\n\n✅ ${incident.confirmCount || 0} confirms | ❌ ${incident.disputeCount || 0} disputes\n\nView on nagarsathi: ${window.location.origin}/incident/${incident._id}`;
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
 }

@@ -108,27 +108,87 @@ app.use(hpp({
   whitelist: ['category', 'severity', 'status', 'lat', 'lng'],
 }));
 
-// Global rate limiter
+// ─── RATE LIMITING ─────────────────────────────────────────────────────────────
+//
+// Three-layer strategy:
+//   1. globalLimiter  — IP-based ceiling (500/15 min). Stops volumetric floods
+//                       from a single origin before anything else runs.
+//   2. perUserLimiter — Per-account limit (100/15 min). Keyed by the JWT user
+//                       ID so each authenticated session has its own independent
+//                       counter. Guests (no valid token) fall back to IP.
+//   3. authLimiter    — Strict IP limit (10/15 min) on OTP and admin-login
+//                       routes. Token-based keying is not useful here because
+//                       the attacker does not yet hold a valid token.
+//   4. accessRequestLimiter — Separate pool (20/15 min) for the public
+//                       request-access form to prevent spam submissions.
+
+// Helper: extract user ID from a Bearer JWT without full verification.
+// Used only for rate-limit key generation; the real auth check happens later
+// in the protect() middleware.
+function resolveRateLimitKey(req) {
+  try {
+    const auth = req.headers.authorization;
+    if (auth && auth.startsWith('Bearer ')) {
+      const decoded = jwt.decode(auth.split(' ')[1]);
+      if (decoded && decoded.id) {
+        return `user_${decoded.id}`;
+      }
+    }
+  } catch {
+    // ignored — fall through to IP
+  }
+  return req.ip;
+}
+
+// 1. Global IP ceiling — raised from 100 to 500 to accommodate legitimate traffic
 const globalLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX) || 100,
-  message: { error: 'Too many requests, please try again later.' },
+  max: parseInt(process.env.RATE_LIMIT_MAX) || 500,
+  message: { error: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
   validate: false,
 });
 app.use('/api', globalLimiter);
 
-// Stricter rate limiter for auth endpoints
+// 2. Per-user / per-session limiter — 100 req / 15 min per account
+const perUserLimiter = rateLimit({
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_USER_MAX) || 100,
+  keyGenerator: resolveRateLimitKey,
+  message: { error: 'Too many requests from this account. Please slow down and try again.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  skip: (req) => {
+    // Skip per-user check on auth routes — authLimiter handles those separately
+    return req.path.startsWith('/auth/');
+  },
+});
+app.use('/api', perUserLimiter);
+
+// 3. Strict IP limiter for OTP + admin-login (brute-force protection)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  skip: (req) => req.path === '/request-access' || req.path === '/request-access/status',
   message: { error: 'Too many authentication attempts. Try again in 15 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
   validate: false,
 });
 app.use('/api/auth', authLimiter);
+
+// 4. Access request form — separate pool to prevent spam submissions
+const accessRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Too many access request attempts. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+});
+app.use('/api/auth/request-access', accessRequestLimiter);
 
 // Secure media route (Evidence Locker)
 app.get('/uploads/:filename', async (req, res, next) => {
@@ -209,7 +269,7 @@ app.get('/uploads/:filename', async (req, res, next) => {
 });
 
 // ─── ROUTES ────────────────────────────────────────────────────────────────────
-app.get('/', (req, res) => res.json({ message: 'NagarSetu API is live', version: '1.0.0' }));
+app.get('/', (req, res) => res.json({ message: 'nagarsathi API is live', version: '1.0.0' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/incidents', incidentRoutes);
@@ -263,16 +323,28 @@ const PORT = process.env.PORT || 5000;
 async function startServer() {
   let mongoUri = process.env.MONGODB_URI;
 
-  try {
-    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 3000 });
-    console.log('[DB] MongoDB connected');
-  } catch (err) {
-    console.log('[DB] Local MongoDB not available, starting in-memory server...');
+  if (!mongoUri) {
+    console.log('[DB] No MONGODB_URI configured, starting in-memory server...');
     const { MongoMemoryServer } = await import('mongodb-memory-server');
     const mongod = await MongoMemoryServer.create();
     mongoUri = mongod.getUri();
-    await mongoose.connect(mongoUri);
-    console.log('[DB] In-memory MongoDB started');
+  }
+
+  try {
+    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 15000, connectTimeoutMS: 15000 });
+    console.log('[DB] MongoDB connected');
+  } catch (err) {
+    console.log('[DB] Atlas connection failed, trying in-memory server...');
+    try {
+      const { MongoMemoryServer } = await import('mongodb-memory-server');
+      const mongod = await MongoMemoryServer.create();
+      mongoUri = mongod.getUri();
+      await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 15000, connectTimeoutMS: 15000 });
+      console.log('[DB] In-memory MongoDB started');
+    } catch (fallbackErr) {
+      console.error('[DB] Failed to start MongoDB:', fallbackErr);
+      process.exit(1);
+    }
   }
 
   // Ensure Admin account exists
@@ -289,7 +361,7 @@ async function startServer() {
       { phone: adminPhone },
       { 
         phone: adminPhone,
-        name: 'NagarSetu Admin',
+        name: 'nagarsathi Admin',
         role: 'admin',
         passwordHash,
         isVerified: true,
@@ -363,7 +435,7 @@ async function startServer() {
   scheduleContradictionTraining();
 
   httpServer.listen(PORT, () => {
-    console.log(`[Server] NagarSetu API running on port ${PORT}`);
+    console.log(`[Server] nagarsathi API running on port ${PORT}`);
   });
 }
 

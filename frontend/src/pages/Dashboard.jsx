@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { getCategoryIcon, getCategoryLabel, SEVERITY_LABELS, STATUS_LABELS, timeAgo } from '../utils';
 import { LayoutDashboard, AlertTriangle, Clock, CheckCircle2, Users, Send, X, ChevronRight, MessageSquare, MapPin, BarChart3, TrendingUp, Flame } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Cell, PieChart, Pie } from 'recharts';
-import Footer from '../components/Footer';
 import './Dashboard.css';
 
 const DEPARTMENTS = [
@@ -93,7 +92,7 @@ export default function Dashboard() {
   };
 
   if (!user || !['ngo', 'authority', 'admin'].includes(user.role)) {
-    return <div className="empty-state"><h3>Dashboard access restricted</h3><p>Only NGO and Authority accounts can access this page.</p></div>;
+    return <Navigate to="/" replace />;
   }
 
   return (
@@ -336,7 +335,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      <Footer />
     </div>
   );
 }

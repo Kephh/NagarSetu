@@ -15,11 +15,11 @@
 .edit-profile-header h1 {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--text);
 }
 
 .back-btn {
-  background: var(--surface-light);
+  background: var(--bg-elevated);
   border: none;
   width: 40px;
   height: 40px;
@@ -33,16 +33,16 @@
 }
 
 .back-btn:hover {
-  background: var(--surface-hover);
-  color: var(--primary);
+  background: var(--bg-card-hover);
+  color: var(--accent);
 }
 
 .edit-profile-form {
-  background: var(--surface);
+  background: var(--bg-card);
   padding: 2rem;
   border-radius: 20px;
   box-shadow: var(--shadow-md);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -67,9 +67,9 @@
 .form-section textarea {
   padding: 0.8rem 1rem;
   border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-light);
-  color: var(--text-primary);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
   font-family: inherit;
   font-size: 1rem;
   transition: all 0.2s;
@@ -78,9 +78,9 @@
 .form-section input:focus, 
 .form-section textarea:focus {
   outline: none;
-  border-color: var(--primary);
-  background: var(--surface);
-  box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.1);
+  border-color: var(--accent);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .char-count {
@@ -91,8 +91,8 @@
 
 .btn-save {
   margin-top: 1rem;
-  background: var(--primary);
-  color: white;
+  background: var(--accent);
+  color: var(--accent-text);
   border: none;
   padding: 1rem;
   border-radius: 14px;

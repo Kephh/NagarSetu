@@ -32,8 +32,24 @@ const accessRequestSchema = new mongoose.Schema({
     default: 'pending',
   },
   adminNote: String,
+  reviewedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
+  reviewedAt: {
+    type: Date,
+    default: null,
+  },
+  provisionedUser: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+  },
 }, {
   timestamps: true,
 });
+
+accessRequestSchema.index({ phone: 1, status: 1, createdAt: -1 });
 
 export default mongoose.model('AccessRequest', accessRequestSchema);

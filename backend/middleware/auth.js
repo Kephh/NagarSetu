@@ -19,9 +19,10 @@ export const protect = async (req, res, next) => {
 
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const userId = typeof decoded.id === 'string' ? decoded.id : String(decoded.id);
 
     // Check if user still exists
-    const user = await User.findById(decoded.id).select('+karma');
+    const user = await User.findById(userId).select('+karma');
     if (!user) {
       throw new AppError('User no longer exists', 401, 'USER_NOT_FOUND');
     }
@@ -31,9 +32,9 @@ export const protect = async (req, res, next) => {
       throw new AppError('Your account has been suspended', 403, 'ACCOUNT_BANNED');
     }
 
-    // Update last active
+    // Update last active without re-validating the partially selected document
     user.lastActiveAt = new Date();
-    await user.save({ validateBeforeSave: false });
+    await User.updateOne({ _id: user._id }, { $set: { lastActiveAt: user.lastActiveAt } });
 
     req.user = user;
 
@@ -73,7 +74,8 @@ export const optionalAuth = async (req, res, next) => {
 
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id);
+      const userId = typeof decoded.id === 'string' ? decoded.id : String(decoded.id);
+      const user = await User.findById(userId);
       if (user && !user.isBanned) {
         req.user = user;
         

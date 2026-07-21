@@ -16,12 +16,31 @@ import Worklist from './pages/Worklist';
 import GroupManagement from './pages/GroupManagement';
 import RequestAccess from './pages/RequestAccess';
 import AdminLogin from './pages/AdminLogin';
+import AccessRequestsAdmin from './pages/AccessRequestsAdmin';
 import './index.css';
 
 function ProtectedRoute({ children }) {
   const { isLoggedIn, loading } = useAuth();
   if (loading) return <div className="loading-center"><div className="spinner" /></div>;
   return isLoggedIn ? children : <Navigate to="/login" />;
+}
+
+function AdminRoute({ children }) {
+  const { isLoggedIn, loading, user } = useAuth();
+  if (loading) return <div className="loading-center"><div className="spinner" /></div>;
+  if (!isLoggedIn) return <Navigate to="/admin/login" />;
+  return user?.role === 'admin' ? children : <Navigate to="/" />;
+}
+
+// OfficialRoute — only NGO, authority, and admin accounts may access this route.
+// Citizens who type the URL directly are silently redirected to the feed.
+function OfficialRoute({ children }) {
+  const { isLoggedIn, loading, user } = useAuth();
+  if (loading) return <div className="loading-center"><div className="spinner" /></div>;
+  if (!isLoggedIn) return <Navigate to="/login" />;
+  return ['ngo', 'authority', 'admin'].includes(user?.role)
+    ? children
+    : <Navigate to="/" />;
 }
 
 function AppRoutes() {
@@ -40,7 +59,8 @@ function AppRoutes() {
           <Route path="/groups" element={<ProtectedRoute><GroupManagement /></ProtectedRoute>} />
           <Route path="/request-access" element={<RequestAccess />} />
           <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/admin/access-requests" element={<AdminRoute><AccessRequestsAdmin /></AdminRoute>} />
+          <Route path="/dashboard" element={<OfficialRoute><Dashboard /></OfficialRoute>} />
           <Route path="/area/:name" element={<AreaPage />} />
           <Route path="/about" element={<About />} />
           <Route path="*" element={<Navigate to="/" />} />

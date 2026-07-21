@@ -23,7 +23,7 @@ const AdminLogin = () => {
     try {
       const data = await api.adminLogin(formData);
       setUser(data.user);
-      localStorage.setItem('nagarsetu_token', data.accessToken);
+      localStorage.setItem('nagarsathi_token', data.accessToken);
       success('Welcome back, Admin!');
       navigate('/dashboard');
     } catch (err) {

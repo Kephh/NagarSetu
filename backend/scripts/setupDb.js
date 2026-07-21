@@ -37,7 +37,7 @@ async function setupDb() {
     const sampleUsers = [
       {
         phone: '+919999999999',
-        name: 'NagarSetu Admin',
+        name: 'nagarsathi Admin',
         role: 'admin',
         password: 'adminPassword123',
         karma: { points: 1000, tier: 'civic_guardian' }

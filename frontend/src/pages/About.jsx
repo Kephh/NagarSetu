@@ -19,7 +19,7 @@ export default function About() {
         
         <div className="about-hero-content">
           <div className="about-logo">नS</div>
-          <h1>NagarSetu</h1>
+          <h1>nagarsathi</h1>
           <p className="about-tagline">Bridging Citizens, Communities & Authorities</p>
         </div>
       </div>
@@ -27,9 +27,9 @@ export default function About() {
       <div className="about-container">
         {/* About Section */}
         <section className="about-section">
-          <h2>About NagarSetu</h2>
+          <h2>About nagarsathi</h2>
           <p>
-            NagarSetu is a participatory urban governance platform that empowers citizens to report civic issues, 
+            nagarsathi is a participatory urban governance platform that empowers citizens to report civic issues, 
             track resolutions, and engage meaningfully with authorities and NGOs. Our mission is to transform how 
             cities respond to citizen concerns by making the process transparent, collaborative, and community-driven.
           </p>

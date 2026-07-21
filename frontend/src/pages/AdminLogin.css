@@ -16,8 +16,8 @@
 .shield-icon {
   width: 80px;
   height: 80px;
-  background: rgba(var(--primary-rgb), 0.1);
-  color: var(--primary);
+  background: var(--accent-soft);
+  color: var(--accent);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -56,15 +56,15 @@
   width: 100%;
   padding: 0.8rem;
   border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-light);
-  color: var(--text-primary);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
 }
 
 .btn-admin-login {
   width: 100%;
-  background: #1e293b;
-  color: white;
+  background: var(--accent);
+  color: var(--accent-text);
   border: none;
   padding: 1rem;
   border-radius: 12px;
@@ -79,7 +79,7 @@
 }
 
 .btn-admin-login:hover {
-  background: #0f172a;
+  background: var(--accent-hover);
   transform: translateY(-2px);
 }
 

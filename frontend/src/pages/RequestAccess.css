@@ -13,7 +13,7 @@
 .page-header h1 {
   font-size: 2rem;
   font-weight: 800;
-  color: var(--text-primary);
+  color: var(--text);
   margin-bottom: 0.5rem;
 }
 
@@ -25,7 +25,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  background: var(--surface-light);
+  background: var(--bg-elevated);
   border: none;
   width: 40px;
   height: 40px;
@@ -73,14 +73,14 @@
 .form-group textarea {
   padding: 0.8rem;
   border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-light);
-  color: var(--text-primary);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
 }
 
 .btn-submit {
-  background: var(--primary);
-  color: white;
+  background: var(--accent);
+  color: var(--accent-text);
   border: none;
   padding: 1rem;
   border-radius: 14px;
@@ -104,7 +104,7 @@
   color: var(--text-muted);
   text-align: center;
   line-height: 1.5;
-  background: rgba(var(--primary-rgb), 0.05);
+  background: var(--accent-soft);
   padding: 1rem;
   border-radius: 10px;
   margin-top: 1rem;

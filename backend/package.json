@@ -1,8 +1,8 @@
 {
-  "name": "nagarsetu-backend",
+  "name": "nagarsathi-backend",
   "version": "1.0.0",
   "type": "module",
-  "description": "NagarSetu Civic Intelligence Platform — Backend API",
+  "description": "nagarsathi Civic Intelligence Platform — Backend API",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

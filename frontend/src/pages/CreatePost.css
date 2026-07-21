@@ -3,7 +3,7 @@
 .create-card {
   background: var(--bg-card); border: 1.5px solid var(--border);
   border-radius: var(--radius-xl); padding: 1.2rem 2rem;
-  max-width: 1200px; margin: 0 10%; box-shadow: var(--shadow-sm);
+  max-width: 900px; width: 100%; margin: 0 auto; box-shadow: var(--shadow-sm);
 }
 .create-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; }
 .create-sub { color: var(--text-secondary); font-size: 0.82rem; margin-top: 0.1rem; margin-bottom: 1.2rem; }
@@ -296,5 +296,57 @@
     gap: 0.35rem;
   }
 }
+
+/* ═══════════════════════════════════════════
+   MOBILE OVERRIDES (max-width: 640px)
+   ═══════════════════════════════════════════ */
+@media (max-width: 640px) {
+  .create-page {
+    padding-top: 70px; /* clear mobile top header */
+  }
+
+  .create-card {
+    padding: 1rem;
+    border-radius: var(--radius-lg);
+    /* Remove card border on very small screens so it fills edge to edge */
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .create-title { font-size: 1.05rem; }
+  .create-sub { font-size: 0.78rem; }
+
+  /* Category grid: 2 columns on mobile */
+  .cat-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.3rem;
+  }
+  .cat-chip { font-size: 0.73rem; padding: 0.4rem 0.5rem; }
+
+  /* Severity row: scroll horizontally instead of wrapping */
+  .sev-row {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .sev-row::-webkit-scrollbar { display: none; }
+  .sev-chip { flex-shrink: 0; min-width: 72px; font-size: 0.75rem; }
+
+  /* Map picker: full-screen height on mobile */
+  .mpm-map { height: 240px; }
+  .map-picker-modal { width: 100%; border-radius: var(--radius-xl) var(--radius-xl) 0 0; max-height: 92vh; }
+
+  /* Success screen */
+  .success-box { padding: 2.5rem 1rem; margin: 1rem 0; }
+
+  /* Footer */
+  .create-footer { padding: 1rem; }
+}
+
 
 

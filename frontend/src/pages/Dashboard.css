@@ -147,3 +147,57 @@
   .dq-item { flex-direction: column; }
   .dq-actions { width: 100%; }
 }
+
+/* ═══════════════════════════════════════════
+   MOBILE OVERRIDES
+   ═══════════════════════════════════════════ */
+@media (max-width: 767px) {
+  .dashboard-page {
+    padding-top: 72px; /* clear mobile top header */
+  }
+
+  .dash-header h1 { font-size: 1.1rem; }
+  .dash-org { font-size: 0.72rem; }
+
+  /* Force single column on mobile — 300px min overflows small screens */
+  .dash-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ac-chart { height: 180px; }
+
+  /* Stats: 2 columns on mobile */
+  .dash-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ds-value { font-size: 1.2rem; }
+
+  /* Queue items: action buttons below content */
+  .dq-item {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .dq-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  /* Action modal: full width on mobile */
+  .action-modal {
+    width: 100%;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-width: none;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  /* Analytics card: reduced padding */
+  .analytics-card {
+    padding: 0.9rem;
+  }
+}

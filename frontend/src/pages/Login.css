@@ -76,3 +76,30 @@
 .admin-link:hover {
   opacity: 1;
 }
+
+/* ═══════════════════════════════════════════
+   MOBILE OVERRIDES
+   ═══════════════════════════════════════════ */
+@media (max-width: 767px) {
+  .login-page {
+    padding-top: 72px; /* clear mobile top header */
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .login-card {
+    padding: 1.75rem 1.25rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .login-header h1 { font-size: 1.25rem; }
+  .login-extra { margin-top: 1.25rem; padding-top: 1rem; }
+}
+
+@media (max-width: 400px) {
+  .login-card {
+    padding: 1.5rem 1rem;
+  }
+  .login-header h1 { font-size: 1.1rem; }
+}
+

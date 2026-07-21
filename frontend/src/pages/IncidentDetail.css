@@ -243,6 +243,10 @@
 .cr-actions { display: flex; gap: 0.3rem; }
 
 @media (max-width: 767px) {
+  .detail-page {
+    padding-top: 64px; /* clear mobile top header */
+  }
+
   .detail-content {
     width: calc(100% - 1rem);
   }
@@ -257,6 +261,8 @@
   .detail-header {
     gap: 0.65rem;
   }
+
+  .detail-title { font-size: 1.1rem; }
 
   .detail-actions-top {
     width: 100%;
@@ -287,5 +293,26 @@
 
   .comment-form {
     flex-direction: column;
+  }
+
+  /* Workflow action buttons: full width row */
+  .workflow-actions {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  /* Here-now section: wrap on small screens */
+  .here-now-section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Contradiction panel */
+  .cp-vote-btns {
+    flex-direction: column;
+  }
+  .cp-vote-btns .btn {
+    width: 100%;
+    justify-content: center;
   }
 }

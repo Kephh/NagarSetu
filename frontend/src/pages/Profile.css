@@ -219,6 +219,10 @@
 .kh-empty { font-size: 0.84rem; color: var(--text-muted); text-align: center; padding: 0.8rem; }
 
 @media (max-width: 767px) {
+  .profile-page {
+    padding-top: 64px; /* clear mobile top header */
+  }
+
   .profile-content {
     width: calc(100% - 1rem);
   }
@@ -247,3 +251,11 @@
     font-size: 1rem;
   }
 }
+
+/* On very narrow phones, collapse 2-col edit row to single column */
+@media (max-width: 400px) {
+  .edit-row {
+    grid-template-columns: 1fr;
+  }
+}
+

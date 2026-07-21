@@ -113,12 +113,14 @@
   padding-bottom: env(safe-area-inset-bottom, 0px); /* For iOS notch */
   z-index: 100;
 }
-.mb-link {
+.mb-link,
+.nav-item {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
   color: var(--text-secondary); text-decoration: none; font-size: 0.65rem; font-weight: 600;
   width: 60px; height: 100%; transition: color 0.2s;
 }
-.mb-link.active { color: var(--accent); }
+.mb-link.active,
+.nav-item.active { color: var(--accent); }
 
 /* Floating action button in center */
 .mb-post-btn {
@@ -156,7 +158,8 @@
     height: 72px;
   }
 
-  .mb-link {
+  .mb-link,
+  .nav-item {
     width: 52px;
     font-size: 0.6rem;
   }

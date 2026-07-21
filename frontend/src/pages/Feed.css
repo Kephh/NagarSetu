@@ -1,3 +1,5 @@
+/* On desktop, sidebar is fixed left — no top bar, so 6.5rem is fine.
+   On mobile, the top header is 56px, so we only need that much + gap. */
 .feed-page { padding-top: 6.5rem; padding-bottom: 1rem; display: flex; flex-direction: column; min-height: 100vh; }
 
 .feed-topbar {
@@ -74,8 +76,13 @@
 }
 
 @media (max-width: 767px) {
+  /* Clear the 56px mobile top header only */
+  .feed-page {
+    padding-top: 56px;
+  }
+
   .feed-topbar {
-    top: 60px;
+    top: 56px; /* stick right below mobile header */
     margin-top: 0;
     width: calc(100% + 2rem);
     margin-left: -1rem;
@@ -111,5 +118,6 @@
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 }
+
 
 
